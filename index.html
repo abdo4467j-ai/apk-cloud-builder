@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>حزمة — بناء وتوقيع مشاريع أندرويد (GitHub)</title>
+  <title>حزمة — تحويل المواقع وبناء مشاريع أندرويد إلى APK</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -134,6 +134,34 @@
 
     .progress-bar-fill { transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
     .bottom-nav-shadow { box-shadow: 0 -4px 24px rgba(16, 24, 40, 0.06); }
+
+    .toggle-pill {
+      position: relative;
+      width: 40px;
+      height: 24px;
+      border-radius: 999px;
+      background: #d0d5dd;
+      transition: background-color 0.2s ease;
+      flex-shrink: 0;
+    }
+    .toggle-pill::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+      transition: transform 0.2s ease;
+    }
+    input:checked + .toggle-pill {
+      background: var(--accent);
+    }
+    input:checked + .toggle-pill::after {
+      transform: translateX(-16px);
+    }
   </style>
 </head>
 <body class="antialiased pb-24 sm:pb-10">
@@ -152,7 +180,7 @@
         </div>
         <div class="flex items-baseline gap-2">
           <span class="text-base font-bold tracking-tight text-[#111318]">حزمة</span>
-          <span class="text-xs text-[#667085] hidden sm:inline">بناء APK مباشرة عبر GitHub</span>
+          <span class="text-xs text-[#667085] hidden sm:inline">تحويل المواقع وبناء APK عبر GitHub</span>
         </div>
       </div>
 
@@ -176,7 +204,186 @@
     <!-- VIEW 1: BUILD -->
     <section id="tab-studio" class="view-panel space-y-5">
       <div class="card-elevated p-5 sm:p-7 space-y-6">
-        <div class="space-y-3">
+        <!-- Source Mode Switcher -->
+        <div class="seg-group grid grid-cols-2 gap-1" id="sourceModeSegs">
+          <button type="button" data-source-mode="web2apk" class="seg-btn active py-2.5 px-3 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2">
+            <i data-lucide="globe" class="w-4 h-4"></i>
+            <span>تحويل موقع / HTML إلى APK</span>
+          </button>
+          <button type="button" data-source-mode="gradle" class="seg-btn py-2.5 px-3 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2">
+            <i data-lucide="file-archive" class="w-4 h-4"></i>
+            <span>مشروع أندرويد (Gradle ZIP)</span>
+          </button>
+        </div>
+
+        <!-- PANEL A: WEB TO APK -->
+        <div id="panelWeb2Apk" class="space-y-5">
+          <!-- Website Type Sub-Tabs -->
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-[#475467]">شكل الموقع الذي تريد تحويله</span>
+            <div class="seg-group grid grid-cols-3 gap-1" id="webKindSegs">
+              <button type="button" data-web-kind="url" class="seg-btn active py-2 text-xs font-semibold">رابط موقع</button>
+              <button type="button" data-web-kind="html" class="seg-btn py-2 text-xs font-semibold">ملف / كود HTML</button>
+              <button type="button" data-web-kind="zip" class="seg-btn py-2 text-xs font-semibold">مجلد موقع (.zip)</button>
+            </div>
+          </div>
+
+          <!-- Web Source Input: URL -->
+          <div id="webSourceUrl" class="space-y-1.5">
+            <label for="webUrlInput" class="block text-xs font-semibold text-[#475467]">رابط الموقع (URL)</label>
+            <input id="webUrlInput" type="url" dir="ltr" placeholder="https://example.com"
+              class="input-clean w-full rounded-xl px-4 py-3 text-sm text-[#111318] placeholder-[#98a2b3] font-mono-code" />
+            <p class="text-[11px] text-[#667085]">يدعم أي موقع أو متجر أو تطبيق ويب (WordPress، Netlify، React، PWA، وغيرها).</p>
+          </div>
+
+          <!-- Web Source Input: HTML -->
+          <div id="webSourceHtml" class="hidden space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="webHtmlFileInput" class="text-xs font-semibold text-[#475467]">ارفع ملف HTML واحد أو الصق الكود بالأسفل</label>
+              <span class="text-[11px] font-semibold text-[#18794e]">يعمل أوفلاين 100%</span>
+            </div>
+            <input id="webHtmlFileInput" type="file" accept=".html,.htm,text/html"
+              class="w-full text-xs text-[#475467] file:ml-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:bg-[#111318] file:text-white file:font-semibold cursor-pointer" />
+            <textarea id="webHtmlCodeInput" rows="4" dir="ltr" placeholder="<!DOCTYPE html><html>...</html>"
+              class="input-clean w-full rounded-xl px-3.5 py-2.5 text-xs font-mono-code text-[#111318] placeholder-[#98a2b3]"></textarea>
+          </div>
+
+          <!-- Web Source Input: ZIP -->
+          <div id="webSourceZip" class="hidden space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[#475467]">ملف الموقع المضغوط (.zip يحتوي index.html)</span>
+              <span class="text-[11px] font-semibold text-[#18794e]">يعمل أوفلاين 100%</span>
+            </div>
+            <div id="webZipDropzone" class="dropzone-clean rounded-2xl p-6 text-center cursor-pointer">
+              <input id="webZipInput" type="file" accept=".zip,application/zip" class="sr-only" />
+              <div id="webZipEmpty" class="space-y-1.5">
+                <div class="w-10 h-10 rounded-full bg-[#eff1f5] text-[#344054] mx-auto flex items-center justify-center">
+                  <i data-lucide="folder-archive" class="w-5 h-5"></i>
+                </div>
+                <p class="text-xs font-semibold text-[#111318]">اضغط لاختيار ملف الموقع المضغوط (.zip)</p>
+                <p class="text-[11px] text-[#667085]">يشمل HTML و CSS و JS والصور — حتى 25MB</p>
+              </div>
+              <div id="webZipFilled" class="hidden items-center justify-between gap-3 text-right bg-[#f4fbf7] rounded-xl px-4 py-3">
+                <div class="min-w-0">
+                  <p id="webZipName" class="text-xs font-bold text-[#111318] truncate font-mono-code"></p>
+                  <p id="webZipMeta" class="text-[11px] text-[#18794e]"></p>
+                </div>
+                <button type="button" id="btnClearWebZip" class="p-1.5 rounded-lg text-[#667085] hover:text-rose-600 hover:bg-rose-50">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- App Identity Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+            <div class="space-y-1">
+              <label for="webAppNameInput" class="block text-xs font-semibold text-[#475467]">اسم التطبيق</label>
+              <input id="webAppNameInput" type="text" placeholder="مثال: جامعتي"
+                class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm text-[#111318] placeholder-[#98a2b3]" />
+            </div>
+            <div class="space-y-1">
+              <label for="webPkgInput" class="block text-xs font-semibold text-[#475467]">معرّف الحزمة (Package ID)</label>
+              <input id="webPkgInput" type="text" dir="ltr" placeholder="com.hazma.myapp"
+                class="input-clean w-full rounded-xl px-3.5 py-2.5 text-xs font-mono-code text-[#111318] placeholder-[#98a2b3]" />
+            </div>
+          </div>
+
+          <!-- Icon & Theme Color -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="rounded-2xl bg-[#f8f9fb] p-3.5 flex items-center gap-3">
+              <div id="iconPreviewBox" class="w-12 h-12 rounded-2xl bg-[#111318] text-white flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                <i data-lucide="smartphone" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <span class="block text-xs font-semibold text-[#111318]">أيقونة التطبيق (اختياري)</span>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#18794e] cursor-pointer hover:underline">
+                  <span>اختر صورة PNG / JPG</span>
+                  <input id="webIconInput" type="file" accept="image/*" class="sr-only" />
+                </label>
+              </div>
+              <button type="button" id="btnClearIcon" class="hidden p-1.5 rounded-lg text-[#667085] hover:text-rose-600">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="rounded-2xl bg-[#f8f9fb] p-3.5 flex items-center justify-between gap-3">
+              <div class="space-y-0.5">
+                <span class="block text-xs font-semibold text-[#111318]">لون شريط الحالة</span>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-[#667085] cursor-pointer">
+                  <input id="webDarkIconsChk" type="checkbox" class="accent-[#18794e]" />
+                  <span>أيقونات شريط داكنة (للألوان الفاتحة)</span>
+                </label>
+              </div>
+              <input id="webThemeColorInput" type="color" value="#111318"
+                class="w-10 h-10 rounded-xl border-0 cursor-pointer bg-transparent shrink-0" />
+            </div>
+          </div>
+
+          <!-- Native Phone Capabilities Toggles -->
+          <div class="rounded-2xl bg-[#f8f9fb] p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#111318]">تفاعلات الهاتف والإشعارات الأصلية</span>
+              <span class="text-[11px] font-semibold text-[#18794e]">تعمل تلقائياً</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <label class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 cursor-pointer">
+                <span class="font-medium text-[#111318]">الإشعارات الفورية والمجدولة</span>
+                <input id="chkNotifs" type="checkbox" checked class="sr-only" />
+                <span class="toggle-pill"></span>
+              </label>
+              <label class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 cursor-pointer">
+                <span class="font-medium text-[#111318]">الكاميرا، المايكروفون، ورفع الملفات</span>
+                <input id="chkCamera" type="checkbox" checked class="sr-only" />
+                <span class="toggle-pill"></span>
+              </label>
+              <label class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 cursor-pointer">
+                <span class="font-medium text-[#111318]">الموقع الجغرافي (GPS)</span>
+                <input id="chkLocation" type="checkbox" checked class="sr-only" />
+                <span class="toggle-pill"></span>
+              </label>
+              <label class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 cursor-pointer">
+                <span class="font-medium text-[#111318]">السحب للتحديث (للروابط)</span>
+                <input id="chkRefresh" type="checkbox" checked class="sr-only" />
+                <span class="toggle-pill"></span>
+              </label>
+              <label class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2.5 cursor-pointer">
+                <span class="font-medium text-[#111318]">ملء الشاشة (إخفاء شريط الحالة)</span>
+                <input id="chkFullscreen" type="checkbox" class="sr-only" />
+                <span class="toggle-pill"></span>
+              </label>
+              <div class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2">
+                <span class="font-medium text-[#111318]">اتجاه الشاشة</span>
+                <select id="webOrientationSelect" class="text-xs font-semibold text-[#344054] bg-transparent focus:outline-none">
+                  <option value="unspecified" selected>تلقائي</option>
+                  <option value="portrait">عمودي فقط</option>
+                  <option value="landscape">أفقي فقط</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Bridge Developer Guide Collapsible -->
+            <details class="pt-1">
+              <summary class="text-[11px] font-semibold text-[#475467] cursor-pointer hover:text-[#111318]">
+                دليل استدعاء الإشعارات وتفاعلات الهاتف من كود موقعك (window.Hazma)
+              </summary>
+              <div class="mt-2 terminal-box p-3 text-[11px] font-mono-code leading-relaxed space-y-1">
+                <div>// إشعار فوري (أو استخدم new Notification() العادية تلقائياً!)</div>
+                <div>window.Hazma?.notify("عنوان الإشعار", "نص الرسالة هنا");</div>
+                <div>// إشعار مجدول بعد 60 ثانية حتى لو التطبيق مغلق</div>
+                <div>window.Hazma?.scheduleNotification(101, "تذكير", "لديك محاضرة", 60);</div>
+                <div>// اهتزاز، مشاركة، نسخ، وتغيير لون شريط الحالة</div>
+                <div>window.Hazma?.vibrate(40);</div>
+                <div>window.Hazma?.share("العنوان", "النص", "https://...");</div>
+                <div>window.Hazma?.copyText("نص للنسخ");</div>
+                <div>window.Hazma?.setStatusBarColor("#007AFF", false);</div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- PANEL B: GRADLE ZIP (Original) -->
+        <div id="panelGradle" class="hidden space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h1 class="text-base sm:text-lg font-bold text-[#111318]">مشروع أندرويد (.zip)</h1>
             <button type="button" id="btnUseSampleZip" class="text-xs font-semibold text-[#18794e] hover:underline underline-offset-4">
@@ -213,6 +420,7 @@
           </div>
         </div>
 
+        <!-- Output Format & JDK -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <label for="buildTypeSelect" class="block text-xs font-semibold text-[#475467]">صيغة الإخراج</label>
@@ -231,18 +439,19 @@
           <div class="space-y-1.5">
             <label for="jdkSelect" class="block text-xs font-semibold text-[#475467]">بيئة Java JDK</label>
             <div class="seg-group grid grid-cols-3 gap-1" id="jdkSegs">
-              <button type="button" data-jdk="17" class="seg-btn active py-2 text-xs font-semibold font-mono-code text-center">JDK 17</button>
-              <button type="button" data-jdk="21" class="seg-btn py-2 text-xs font-semibold font-mono-code text-center">JDK 21</button>
+              <button type="button" data-jdk="21" class="seg-btn active py-2 text-xs font-semibold font-mono-code text-center">JDK 21</button>
+              <button type="button" data-jdk="17" class="seg-btn py-2 text-xs font-semibold font-mono-code text-center">JDK 17</button>
               <button type="button" data-jdk="11" class="seg-btn py-2 text-xs font-semibold font-mono-code text-center">JDK 11</button>
             </div>
             <select id="jdkSelect" class="sr-only" aria-label="بيئة Java JDK">
-              <option value="17" selected>17</option>
-              <option value="21">21</option>
+              <option value="21" selected>21</option>
+              <option value="17">17</option>
               <option value="11">11</option>
             </select>
           </div>
         </div>
 
+        <!-- Signing & Advanced -->
         <div class="rounded-2xl bg-[#f8f9fb] p-4 space-y-4">
           <button type="button" id="btnToggleAdvanced" class="w-full flex items-center justify-between text-xs font-semibold text-[#344054]">
             <span class="flex items-center gap-2">
@@ -302,7 +511,7 @@
 
         <button type="button" id="btnStartBuild" class="btn-primary w-full py-3.5 px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-2">
           <i data-lucide="play" class="w-4 h-4"></i>
-          <span id="btnStartBuildText">ابدأ البناء والتوقيع</span>
+          <span id="btnStartBuildText">تحويل وبناء APK الآن</span>
         </button>
       </div>
 
@@ -311,7 +520,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <span id="statusIndicator" class="w-2.5 h-2.5 rounded-full bg-[#cbd5e1]"></span>
-            <h2 id="currentStageTitle" class="text-sm font-bold text-[#111318]">بانتظار رفع المشروع</h2>
+            <h2 id="currentStageTitle" class="text-sm font-bold text-[#111318]">جاهز للبدء</h2>
           </div>
           <span id="jobIdBadge" class="text-xs font-mono-code text-[#667085] bg-[#f3f4f6] px-2.5 py-1 rounded-lg">IDLE</span>
         </div>
@@ -352,7 +561,7 @@
               <span>نسخ</span>
             </button>
           </div>
-          <pre id="consoleOutput" class="terminal-box p-4 text-[11px] leading-relaxed h-44 overflow-auto font-mono-code whitespace-pre-wrap">Ready. Select an Android Gradle .zip archive to start.</pre>
+          <pre id="consoleOutput" class="terminal-box p-4 text-[11px] leading-relaxed h-44 overflow-auto font-mono-code whitespace-pre-wrap">Ready. Enter a website URL, HTML/ZIP, or Android Gradle project.</pre>
         </div>
       </div>
     </section>
@@ -439,17 +648,21 @@
       const STORAGE_CFG_KEY = "hazma_gh_cfg_v1";
 
       const STEPS = [
-        { id: 1, short: "الرفع", title: "رفع المشروع إلى GitHub" },
-        { id: 2, short: "التجهيز", title: "تشغيل GitHub Actions وتجهيز JDK" },
-        { id: 3, short: "Gradle", title: "تجميع مشروع أندرويد" },
+        { id: 1, short: "الرفع", title: "رفع الملفات والإعدادات إلى GitHub" },
+        { id: 2, short: "التجهيز", title: "تشغيل GitHub Actions وتجهيز التطبيق" },
+        { id: 3, short: "Gradle", title: "تجميع تطبيق أندرويد" },
         { id: 4, short: "التوقيع", title: "محاذاة وتوقيع APK/AAB" },
         { id: 5, short: "جاهز", title: "اكتمل البناء — جاهز للتحميل" },
       ];
 
       const state = {
         mode: "demo",
+        sourceMode: "web2apk",
+        webKind: "url",
         selectedFile: null,
         isSampleFile: false,
+        webZipFile: null,
+        webIconPngB64: null,
         isBuilding: false,
         advancedOpen: false,
         pollTimer: null,
@@ -471,6 +684,36 @@
         ghTokenInput: document.getElementById("ghTokenInput"),
         btnTestGithub: document.getElementById("btnTestGithub"),
         testResultBadge: document.getElementById("testResultBadge"),
+
+        panelWeb2Apk: document.getElementById("panelWeb2Apk"),
+        panelGradle: document.getElementById("panelGradle"),
+        webSourceUrl: document.getElementById("webSourceUrl"),
+        webSourceHtml: document.getElementById("webSourceHtml"),
+        webSourceZip: document.getElementById("webSourceZip"),
+        webUrlInput: document.getElementById("webUrlInput"),
+        webHtmlFileInput: document.getElementById("webHtmlFileInput"),
+        webHtmlCodeInput: document.getElementById("webHtmlCodeInput"),
+        webZipDropzone: document.getElementById("webZipDropzone"),
+        webZipInput: document.getElementById("webZipInput"),
+        webZipEmpty: document.getElementById("webZipEmpty"),
+        webZipFilled: document.getElementById("webZipFilled"),
+        webZipName: document.getElementById("webZipName"),
+        webZipMeta: document.getElementById("webZipMeta"),
+        btnClearWebZip: document.getElementById("btnClearWebZip"),
+        webAppNameInput: document.getElementById("webAppNameInput"),
+        webPkgInput: document.getElementById("webPkgInput"),
+        webIconInput: document.getElementById("webIconInput"),
+        iconPreviewBox: document.getElementById("iconPreviewBox"),
+        btnClearIcon: document.getElementById("btnClearIcon"),
+        webThemeColorInput: document.getElementById("webThemeColorInput"),
+        webDarkIconsChk: document.getElementById("webDarkIconsChk"),
+        chkNotifs: document.getElementById("chkNotifs"),
+        chkCamera: document.getElementById("chkCamera"),
+        chkLocation: document.getElementById("chkLocation"),
+        chkRefresh: document.getElementById("chkRefresh"),
+        chkFullscreen: document.getElementById("chkFullscreen"),
+        webOrientationSelect: document.getElementById("webOrientationSelect"),
+
         dropzone: document.getElementById("dropzone"),
         zipInput: document.getElementById("zipInput"),
         dropzoneEmpty: document.getElementById("dropzoneEmpty"),
@@ -567,6 +810,33 @@
         return btoa(unescape(encodeURIComponent(str)));
       }
 
+      function imageFileToPng512Base64(file) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            try {
+              const canvas = document.createElement("canvas");
+              canvas.width = 512;
+              canvas.height = 512;
+              const ctx = canvas.getContext("2d");
+              const scale = Math.max(512 / img.width, 512 / img.height);
+              const w = img.width * scale;
+              const h = img.height * scale;
+              ctx.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
+              const dataUrl = canvas.toDataURL("image/png");
+              URL.revokeObjectURL(url);
+              resolve({ dataUrl, b64: dataUrl.split(",")[1] });
+            } catch (e) {
+              URL.revokeObjectURL(url);
+              reject(e);
+            }
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("صورة غير صالحة")); };
+          img.src = url;
+        });
+      }
+
       function loadStorage() {
         try {
           const h = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || "[]");
@@ -611,6 +881,24 @@
         els.modeLabel.textContent = isLive ? "GitHub" : "محاكاة";
       }
 
+      function setSourceMode(mode) {
+        state.sourceMode = mode;
+        document.querySelectorAll("#sourceModeSegs button").forEach((b) => b.classList.toggle("active", b.dataset.sourceMode === mode));
+        els.panelWeb2Apk.classList.toggle("hidden", mode !== "web2apk");
+        els.panelGradle.classList.toggle("hidden", mode !== "gradle");
+        if (!state.isBuilding) {
+          els.btnStartBuildText.textContent = mode === "web2apk" ? "تحويل وبناء APK الآن" : "ابدأ البناء والتوقيع";
+        }
+      }
+
+      function setWebKind(kind) {
+        state.webKind = kind;
+        document.querySelectorAll("#webKindSegs button").forEach((b) => b.classList.toggle("active", b.dataset.webKind === kind));
+        els.webSourceUrl.classList.toggle("hidden", kind !== "url");
+        els.webSourceHtml.classList.toggle("hidden", kind !== "html");
+        els.webSourceZip.classList.toggle("hidden", kind !== "zip");
+      }
+
       function switchTab(tab) {
         ["studio", "history", "settings"].forEach((t) => {
           const p = document.getElementById(`tab-${t}`);
@@ -650,6 +938,27 @@
         els.dropzoneFilled.classList.add("flex");
       }
 
+      function setWebZip(file) {
+        if (!file) {
+          state.webZipFile = null;
+          els.webZipInput.value = "";
+          els.webZipEmpty.classList.remove("hidden");
+          els.webZipFilled.classList.add("hidden");
+          els.webZipFilled.classList.remove("flex");
+          return;
+        }
+        if (!file.name.toLowerCase().endsWith(".zip")) {
+          showToast("اختر ملفاً بصيغة .zip فقط", "error");
+          return;
+        }
+        state.webZipFile = file;
+        els.webZipName.textContent = file.name;
+        els.webZipMeta.textContent = `${(file.size / 1048576).toFixed(2)} MB • جاهز للدمج أوفلاين`;
+        els.webZipEmpty.classList.add("hidden");
+        els.webZipFilled.classList.remove("hidden");
+        els.webZipFilled.classList.add("flex");
+      }
+
       function renderPipeline(activeStep = 0, status = "idle") {
         const pct = status === "idle" ? 0 : status === "done" ? 100 : Math.min(95, activeStep * 20);
         els.progressBar.style.width = `${pct}%`;
@@ -657,7 +966,7 @@
 
         if (status === "idle") {
           els.statusIndicator.className = "w-2.5 h-2.5 rounded-full bg-[#cbd5e1]";
-          els.currentStageTitle.textContent = "بانتظار رفع المشروع";
+          els.currentStageTitle.textContent = "جاهز للبدء";
         } else if (status === "failed") {
           els.statusIndicator.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
           els.currentStageTitle.textContent = "فشل البناء — راجع سجل Actions";
@@ -713,7 +1022,9 @@
       function setBuildingUI(building) {
         state.isBuilding = building;
         els.btnStartBuild.disabled = building;
-        els.btnStartBuildText.textContent = building ? "جاري البناء والتوقيع..." : "ابدأ البناء والتوقيع";
+        els.btnStartBuildText.textContent = building
+          ? "جاري البناء والتوقيع..."
+          : (state.sourceMode === "web2apk" ? "تحويل وبناء APK الآن" : "ابدأ البناء والتوقيع");
       }
 
       function upsertHistory(entry) {
@@ -743,28 +1054,95 @@
         }
       }
 
+      function buildWebConfig() {
+        const appName = els.webAppNameInput.value.trim() || "تطبيقي";
+        let pkg = els.webPkgInput.value.trim().toLowerCase();
+        if (!pkg) {
+          const slug = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 6) || "webapp";
+          pkg = `com.hazma.${slug}`;
+        }
+        return {
+          web_kind: state.webKind,
+          url: els.webUrlInput.value.trim(),
+          app_name: appName,
+          package_id: pkg,
+          version_name: "1.0",
+          version_code: 1,
+          theme_color: els.webThemeColorInput.value || "#111318",
+          status_bar_dark_icons: els.webDarkIconsChk.checked,
+          pull_to_refresh: els.chkRefresh.checked,
+          fullscreen: els.chkFullscreen.checked,
+          orientation: els.webOrientationSelect.value || "unspecified",
+          enable_camera_mic: els.chkCamera.checked,
+          enable_location: els.chkLocation.checked,
+          enable_notifications: els.chkNotifs.checked,
+        };
+      }
+
+      function validateInputs() {
+        if (state.sourceMode === "gradle") {
+          if (!state.selectedFile) {
+            showToast("اختر ملف مشروع أندرويد (.zip) أولاً", "error");
+            return false;
+          }
+          if (state.mode === "live" && state.isSampleFile) {
+            showToast("في وضع GitHub الحقيقي اختر ملف ZIP من جهازك", "error");
+            return false;
+          }
+          if (state.selectedFile.size > 30 * 1024 * 1024) {
+            showToast("حجم الملف أكبر من 30MB — احذف مجلد build/ قبل الضغط", "error");
+            return false;
+          }
+          return true;
+        }
+        // web2apk validation
+        if (state.webKind === "url") {
+          if (!els.webUrlInput.value.trim()) {
+            showToast("أدخل رابط الموقع أولاً", "error");
+            return false;
+          }
+        } else if (state.webKind === "html") {
+          if (!els.webHtmlCodeInput.value.trim() && !(els.webHtmlFileInput.files && els.webHtmlFileInput.files[0])) {
+            showToast("ارفع ملف HTML أو الصق الكود أولاً", "error");
+            return false;
+          }
+        } else if (state.webKind === "zip") {
+          if (!state.webZipFile) {
+            showToast("اختر ملف الموقع المضغوط (.zip) أولاً", "error");
+            return false;
+          }
+          if (state.webZipFile.size > 28 * 1024 * 1024) {
+            showToast("حجم ملف الموقع أكبر من 28MB", "error");
+            return false;
+          }
+        }
+        return true;
+      }
+
       function runDemoBuild() {
         clearAllTimers();
         const jobId = "demo-" + Math.random().toString(36).slice(2, 8);
         const buildType = els.buildTypeSelect.value;
         const jdk = els.jdkSelect.value;
         const ext = buildType === "release_aab" ? "aab" : "apk";
-        const fileName = state.selectedFile.name;
-        const outName = `${fileName.replace(/\.zip$/i, "")}-signed.${ext}`;
+        const projectLabel = state.sourceMode === "web2apk"
+          ? (els.webAppNameInput.value.trim() || "WebApp")
+          : state.selectedFile.name;
+        const outName = `${projectLabel.replace(/\.zip$/i, "")}-signed.${ext}`;
 
         els.downloadCard.classList.add("hidden");
         els.errorCard.classList.add("hidden");
         els.jobIdBadge.textContent = `#${jobId}`;
         setBuildingUI(true);
 
-        const logs = [`[GitHub] Uploading ${fileName} -> tmp_uploads/${jobId}/project.zip`];
+        const logs = [`[GitHub] Preparing ${state.sourceMode === "web2apk" ? "Web-to-APK Native Shell" : projectLabel}...`];
         updateConsole(logs);
         renderPipeline(1, "building");
-        upsertHistory({ jobId, projectName: fileName, buildType, jdkVersion: jdk, status: "building", createdAt: new Date().toISOString() });
+        upsertHistory({ jobId, projectName: projectLabel, buildType, jdkVersion: jdk, status: "building", createdAt: new Date().toISOString() });
 
         const stages = [
           { ms: 1000, step: 2, log: `[Actions] ubuntu-latest started • Temurin JDK ${jdk}` },
-          { ms: 2400, step: 3, log: `[Gradle] ./gradlew assembleRelease -> BUILD SUCCESSFUL` },
+          { ms: 2400, step: 3, log: `[Gradle] assembleRelease (Native Bridge + Notifications) -> BUILD SUCCESSFUL` },
           { ms: 3800, step: 4, log: `[Signing] zipalign + apksigner verified (v1+v2+v3)` },
           { ms: 5000, step: 5, done: true, log: `[Release] Published build-${jobId} -> ${outName}` },
         ];
@@ -800,14 +1178,6 @@
           showToast("أدخل بيانات مستودع GitHub والـ Token أولاً", "error");
           return;
         }
-        if (state.isSampleFile) {
-          showToast("في وضع GitHub الحقيقي اختر ملف ZIP لمشروع أندرويد من جهازك", "error");
-          return;
-        }
-        if (state.selectedFile.size > 30 * 1024 * 1024) {
-          showToast("حجم الملف أكبر من 30MB — احذف مجلد build/ و .gradle/ قبل الضغط", "error");
-          return;
-        }
 
         saveConfig();
         const jobId = Math.random().toString(36).slice(2, 10);
@@ -815,6 +1185,8 @@
         const jdk = els.jdkSelect.value;
         const customTask = els.customTaskInput.value.trim();
         const signingMode = document.querySelector('input[name="signingMode"]:checked').value;
+        const isWeb = state.sourceMode === "web2apk";
+        const projectLabel = isWeb ? (els.webAppNameInput.value.trim() || "WebApp") : state.selectedFile.name;
 
         els.downloadCard.classList.add("hidden");
         els.errorCard.classList.add("hidden");
@@ -822,14 +1194,41 @@
         setBuildingUI(true);
         renderPipeline(1, "building");
 
-        const logs = [`[1/5] جاري قراءة ورفع ${state.selectedFile.name} إلى GitHub...`];
+        const logs = [`[1/5] جاري رفع بيانات ${projectLabel} إلى GitHub...`];
         updateConsole(logs);
-        upsertHistory({ jobId, projectName: state.selectedFile.name, buildType, jdkVersion: jdk, status: "building", createdAt: new Date().toISOString() });
+        upsertHistory({ jobId, projectName: projectLabel, buildType, jdkVersion: jdk, status: "building", createdAt: new Date().toISOString() });
 
         try {
-          const zipB64 = await fileToBase64(state.selectedFile);
-          await ghPutFile(owner, repo, token, `tmp_uploads/${jobId}/project.zip`, zipB64, `upload: project ${jobId}`);
-          logs.push(`[1/5] تم رفع الأرشيف بنجاح.`);
+          if (isWeb) {
+            const cfg = buildWebConfig();
+            await ghPutFile(owner, repo, token, `tmp_uploads/${jobId}/web_config.json`, strToBase64(JSON.stringify(cfg, null, 2)), `upload: web config ${jobId}`);
+
+            if (state.webKind === "html") {
+              let htmlB64;
+              if (els.webHtmlFileInput.files && els.webHtmlFileInput.files[0] && !els.webHtmlCodeInput.value.trim()) {
+                htmlB64 = await fileToBase64(els.webHtmlFileInput.files[0]);
+              } else {
+                htmlB64 = strToBase64(els.webHtmlCodeInput.value);
+              }
+              await ghPutFile(owner, repo, token, `tmp_uploads/${jobId}/index.html`, htmlB64, `upload: html ${jobId}`);
+              logs.push(`[1/5] تم رفع ملف HTML للتشغيل أوفلاين.`);
+            } else if (state.webKind === "zip") {
+              const zipB64 = await fileToBase64(state.webZipFile);
+              await ghPutFile(owner, repo, token, `tmp_uploads/${jobId}/web_bundle.zip`, zipB64, `upload: web zip ${jobId}`);
+              logs.push(`[1/5] تم رفع أرشيف الموقع للتشغيل أوفلاين.`);
+            } else {
+              logs.push(`[1/5] تم إرسال إعدادات الرابط: ${cfg.url}`);
+            }
+
+            if (state.webIconPngB64) {
+              await ghPutFile(owner, repo, token, `tmp_uploads/${jobId}/icon.png`, state.webIconPngB64, `upload: icon ${jobId}`);
+              logs.push(`[1/5] تم رفع الأيقونة المخصصة (512x512).`);
+            }
+          } else {
+            const zipB64 = await fileToBase64(state.selectedFile);
+            await ghPutFile(owner, repo, token, `tmp_uploads/${jobId}/project.zip`, zipB64, `upload: project ${jobId}`);
+            logs.push(`[1/5] تم رفع الأرشيف بنجاح.`);
+          }
 
           if (signingMode === "custom" && buildType !== "debug_apk") {
             const ksFile = els.keystoreFileInput.files[0];
@@ -854,7 +1253,14 @@
             headers: ghHeaders(token),
             body: JSON.stringify({
               ref: "main",
-              inputs: { job_id: jobId, build_type: buildType, jdk_version: jdk, custom_task: customTask, signing_mode: signingMode },
+              inputs: {
+                job_id: jobId,
+                source_mode: state.sourceMode,
+                build_type: buildType,
+                jdk_version: jdk,
+                custom_task: customTask,
+                signing_mode: signingMode,
+              },
             }),
           });
           if (!dispRes.ok) {
@@ -941,9 +1347,49 @@
 
       // Events
       document.querySelectorAll(".tab-btn, .mobile-tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+      document.querySelectorAll("#sourceModeSegs button").forEach((b) => b.addEventListener("click", () => setSourceMode(b.dataset.sourceMode)));
+      document.querySelectorAll("#webKindSegs button").forEach((b) => b.addEventListener("click", () => setWebKind(b.dataset.webKind)));
+
       els.modeBadge.addEventListener("click", () => switchTab("settings"));
       els.btnModeDemo.addEventListener("click", () => setMode("demo"));
       els.btnModeLive.addEventListener("click", () => setMode("live"));
+
+      els.webHtmlFileInput.addEventListener("change", () => {
+        const f = els.webHtmlFileInput.files && els.webHtmlFileInput.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          els.webHtmlCodeInput.value = String(r.result || "");
+          showToast(`تم تحميل ${f.name}`, "success");
+        };
+        r.readAsText(f, "utf-8");
+      });
+
+      els.webZipDropzone.addEventListener("click", (e) => { if (!e.target.closest("#btnClearWebZip")) els.webZipInput.click(); });
+      els.webZipInput.addEventListener("change", () => { if (els.webZipInput.files && els.webZipInput.files[0]) setWebZip(els.webZipInput.files[0]); });
+      els.btnClearWebZip.addEventListener("click", (e) => { e.stopPropagation(); setWebZip(null); });
+
+      els.webIconInput.addEventListener("change", async () => {
+        const f = els.webIconInput.files && els.webIconInput.files[0];
+        if (!f) return;
+        try {
+          const { dataUrl, b64 } = await imageFileToPng512Base64(f);
+          state.webIconPngB64 = b64;
+          els.iconPreviewBox.innerHTML = `<img src="${dataUrl}" alt="App Icon" class="w-full h-full object-cover" />`;
+          els.btnClearIcon.classList.remove("hidden");
+          showToast("تم تجهيز الأيقونة (512×512)", "success");
+        } catch (_) {
+          showToast("تعذر قراءة الصورة", "error");
+        }
+      });
+
+      els.btnClearIcon.addEventListener("click", () => {
+        state.webIconPngB64 = null;
+        els.webIconInput.value = "";
+        els.iconPreviewBox.innerHTML = `<i data-lucide="smartphone" class="w-5 h-5"></i>`;
+        els.btnClearIcon.classList.add("hidden");
+        if (window.lucide) window.lucide.createIcons();
+      });
 
       els.btnTestGithub.addEventListener("click", async () => {
         const owner = els.ghOwnerInput.value.trim();
@@ -1023,7 +1469,7 @@
       });
 
       els.btnStartBuild.addEventListener("click", () => {
-        if (!state.selectedFile) { showToast("اختر ملف مشروع أندرويد (.zip) أولاً", "error"); return; }
+        if (!validateInputs()) return;
         if (state.mode === "demo") runDemoBuild();
         else runGithubBuild();
       });
@@ -1035,7 +1481,7 @@
         els.errorCard.classList.add("hidden");
         els.jobIdBadge.textContent = "IDLE";
         renderPipeline(0, "idle");
-        updateConsole(["Ready. Select an Android Gradle .zip archive to start."]);
+        updateConsole(["Ready. Enter a website URL, HTML/ZIP, or Android Gradle project."]);
       });
 
       els.btnCopyLogs.addEventListener("click", () => copyText(els.consoleOutput.textContent || ""));
