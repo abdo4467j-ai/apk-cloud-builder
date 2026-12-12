@@ -213,7 +213,7 @@ jobs:
               }}
           }}
           dependencyResolutionManagement {{
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
               repositories {{
                   google()
                   mavenCentral()
@@ -1038,16 +1038,6 @@ jobs:
                   maven { url mirrorUrl }
               }
               settings.dependencyResolutionManagement.repositories {
-                  maven { url mirrorUrl }
-              }
-          }
-          allprojects {
-              buildscript {
-                  repositories {
-                      maven { url mirrorUrl }
-                  }
-              }
-              repositories {
                   maven { url mirrorUrl }
               }
           }
