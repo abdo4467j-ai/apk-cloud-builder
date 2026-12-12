@@ -1,0 +1,206 @@
+name: Build & Sign Android Project (GitHub-Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Unique Job ID"
+        required: true
+        type: string
+      build_type:
+        description: "release_apk | debug_apk | release_aab"
+        required: true
+        default: "release_apk"
+        type: string
+      jdk_version:
+        description: "JDK Version (11, 17, 21)"
+        required: true
+        default: "17"
+        type: string
+      custom_task:
+        description: "Optional custom Gradle task"
+        required: false
+        default: ""
+        type: string
+      signing_mode:
+        description: "auto | custom"
+        required: true
+        default: "auto"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build_android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Stage Project ZIP & Clean Temporary Upload
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          mkdir -p /tmp/android_work/src
+          SRC_DIR="tmp_uploads/${JOB_ID}"
+          if [ ! -f "${SRC_DIR}/project.zip" ]; then
+            echo "ERROR: لم يتم العثور على ${SRC_DIR}/project.zip"
+            exit 1
+          fi
+
+          cp "${SRC_DIR}/project.zip" /tmp/android_work/project.zip
+          if [ -f "${SRC_DIR}/keystore.jks" ]; then
+            cp "${SRC_DIR}/keystore.jks" /tmp/android_work/keystore.jks
+          fi
+          if [ -f "${SRC_DIR}/signing.json" ]; then
+            cp "${SRC_DIR}/signing.json" /tmp/android_work/signing.json
+          fi
+
+          # Immediately remove temporary upload from repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -rf "${SRC_DIR}" || true
+          git commit -m "chore: clean temp upload ${JOB_ID}" || true
+          git push || true
+
+          # Safe extraction (prevent Zip Slip)
+          python3 - << 'PY'
+          import os, zipfile, sys
+          dest = os.path.realpath("/tmp/android_work/src")
+          with zipfile.ZipFile("/tmp/android_work/project.zip", "r") as zf:
+              for member in zf.infolist():
+                  target = os.path.realpath(os.path.join(dest, member.filename))
+                  if not target.startswith(dest + os.sep) and target != dest:
+                      sys.exit("Unsafe ZIP path detected (Zip Slip)")
+              zf.extractall(dest)
+          PY
+
+          PROJECT_DIR=$(find /tmp/android_work/src -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "gradlew" \) | head -n 1 | xargs -r dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: لم يتم العثور على settings.gradle أو gradlew داخل ملف ZIP"
+            exit 1
+          fi
+          echo "PROJECT_DIR=${PROJECT_DIR}" >> "$GITHUB_ENV"
+
+      - name: Setup Java JDK ${{ inputs.jdk_version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ inputs.jdk_version }}
+
+      - name: Cache Gradle Dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ inputs.jdk_version }}-${{ hashFiles('/tmp/android_work/src/**/build.gradle*', '/tmp/android_work/src/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-android-${{ inputs.jdk_version }}-
+
+      # Isolated Gradle step (no tokens exposed in env)
+      - name: Compile Android Project (Gradle)
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          BUILD_TYPE: ${{ inputs.build_type }}
+          CUSTOM_TASK: ${{ inputs.custom_task }}
+        run: |
+          set -o pipefail
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+
+          if [ -n "$CUSTOM_TASK" ]; then
+            TASK="$CUSTOM_TASK"
+          elif [ "$BUILD_TYPE" = "debug_apk" ]; then
+            TASK="assembleDebug"
+          elif [ "$BUILD_TYPE" = "release_aab" ]; then
+            TASK="bundleRelease"
+          else
+            TASK="assembleRelease"
+          fi
+
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            timeout 15m ./gradlew "$TASK" --no-daemon --stacktrace
+          else
+            timeout 15m gradle "$TASK" --no-daemon --stacktrace
+          fi
+
+          if [ "$BUILD_TYPE" = "release_aab" ]; then
+            OUT_FILE=$(find . -path "*/build/outputs/bundle/*" -name "*.aab" | head -n 1)
+          else
+            OUT_FILE=$(find . -path "*/build/outputs/apk/*" -name "*.apk" | head -n 1)
+          fi
+
+          if [ -z "$OUT_FILE" ]; then
+            echo "ERROR: لم يتم العثور على ملف APK/AAB بعد البناء"
+            exit 1
+          fi
+
+          cp "$OUT_FILE" /tmp/android_work/raw_artifact
+          echo "RAW_EXT=${OUT_FILE##*.}" >> "$GITHUB_ENV"
+
+      - name: Zipalign & Sign APK / AAB
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          SIGNING_MODE: ${{ inputs.signing_mode }}
+          BUILD_TYPE: ${{ inputs.build_type }}
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
+          ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+
+          if [ "$BUILD_TYPE" = "debug_apk" ]; then
+            cp /tmp/android_work/raw_artifact "/tmp/android_work/app-${JOB_ID}-debug.apk"
+            echo "FINAL_ARTIFACT=/tmp/android_work/app-${JOB_ID}-debug.apk" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if [ "$SIGNING_MODE" = "custom" ] && [ -f /tmp/android_work/keystore.jks ]; then
+            KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/signing.json)
+            STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/signing.json)
+            KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/signing.json)
+          else
+            KEY_ALIAS="releasekey"
+            STORE_PASS="androidcloud123"
+            KEY_PASS="androidcloud123"
+            keytool -genkeypair -v \
+              -keystore /tmp/android_work/keystore.jks \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Hazma Builder, OU=Mobile, O=Hazma, L=City, S=State, C=US"
+          fi
+
+          if [ "$RAW_EXT" = "aab" ]; then
+            cp /tmp/android_work/raw_artifact "/tmp/android_work/app-${JOB_ID}-release.aab"
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore /tmp/android_work/keystore.jks \
+              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              "/tmp/android_work/app-${JOB_ID}-release.aab" "$KEY_ALIAS"
+            echo "FINAL_ARTIFACT=/tmp/android_work/app-${JOB_ID}-release.aab" >> "$GITHUB_ENV"
+          else
+            "$ZIPALIGN" -p -f -v 4 /tmp/android_work/raw_artifact /tmp/android_work/aligned.apk
+            "$APKSIGNER" sign \
+              --ks /tmp/android_work/keystore.jks \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass "pass:${STORE_PASS}" \
+              --key-pass "pass:${KEY_PASS}" \
+              --out "/tmp/android_work/app-${JOB_ID}-release.apk" \
+              /tmp/android_work/aligned.apk
+            "$APKSIGNER" verify "/tmp/android_work/app-${JOB_ID}-release.apk"
+            echo "FINAL_ARTIFACT=/tmp/android_work/app-${JOB_ID}-release.apk" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish Signed APK as GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          gh release create "build-${JOB_ID}" "${FINAL_ARTIFACT}" \
+            --title "Build #${JOB_ID}" \
+            --notes "Built & signed automatically by Hazma Android Cloud Builder."
