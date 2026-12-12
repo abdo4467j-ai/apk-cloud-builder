@@ -54,21 +54,15 @@ jobs:
           fi
 
           cp "${SRC_DIR}/project.zip" /tmp/android_work/project.zip
-          if [ -f "${SRC_DIR}/keystore.jks" ]; then
-            cp "${SRC_DIR}/keystore.jks" /tmp/android_work/keystore.jks
-          fi
-          if [ -f "${SRC_DIR}/signing.json" ]; then
-            cp "${SRC_DIR}/signing.json" /tmp/android_work/signing.json
-          fi
+          [ -f "${SRC_DIR}/keystore.jks" ] && cp "${SRC_DIR}/keystore.jks" /tmp/android_work/keystore.jks
+          [ -f "${SRC_DIR}/signing.json" ] && cp "${SRC_DIR}/signing.json" /tmp/android_work/signing.json
 
-          # Immediately remove temporary upload from repo
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm -rf "${SRC_DIR}" || true
           git commit -m "chore: clean temp upload ${JOB_ID}" || true
           git push || true
 
-          # Safe extraction (prevent Zip Slip)
           python3 - << 'PY'
           import os, zipfile, sys
           dest = os.path.realpath("/tmp/android_work/src")
@@ -99,11 +93,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ inputs.jdk_version }}-${{ hashFiles('/tmp/android_work/src/**/build.gradle*', '/tmp/android_work/src/**/gradle-wrapper.properties') }}
+          key: gradle-android-${{ inputs.jdk_version }}
           restore-keys: |
-            gradle-android-${{ inputs.jdk_version }}-
+            gradle-android-
 
-      # Isolated Gradle step (no tokens exposed in env)
       - name: Compile Android Project (Gradle)
         working-directory: ${{ env.PROJECT_DIR }}
         env:
@@ -112,6 +105,22 @@ jobs:
         run: |
           set -o pipefail
           echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+
+          cat << 'EOF' > /tmp/android_work/mirror.gradle
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                  google()
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+              settings.dependencyResolutionManagement.repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
 
           if [ -n "$CUSTOM_TASK" ]; then
             TASK="$CUSTOM_TASK"
@@ -123,12 +132,23 @@ jobs:
             TASK="assembleRelease"
           fi
 
+          GRADLE_CMD="gradle"
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            timeout 15m ./gradlew "$TASK" --no-daemon --stacktrace
-          else
-            timeout 15m gradle "$TASK" --no-daemon --stacktrace
+            GRADLE_CMD="./gradlew"
           fi
+
+          for attempt in 1 2 3; do
+            echo "=== Gradle Build Attempt ${attempt}/3 ==="
+            if timeout 15m $GRADLE_CMD "$TASK" --no-daemon --max-workers=2 --init-script /tmp/android_work/mirror.gradle; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Retrying after 10s..."
+            sleep 10
+          done
 
           if [ "$BUILD_TYPE" = "release_aab" ]; then
             OUT_FILE=$(find . -path "*/build/outputs/bundle/*" -name "*.aab" | head -n 1)
