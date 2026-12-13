@@ -1012,15 +1012,10 @@ jobs:
           distribution: "temurin"
           java-version: ${{ inputs.jdk_version }}
 
-      - name: Cache Gradle Dependencies
-        uses: actions/cache@v4
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-android-${{ inputs.jdk_version }}-${{ hashFiles('/tmp/android_work/src/**/build.gradle*', '/tmp/android_work/src/**/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-android-${{ inputs.jdk_version }}-
+          gradle-version: '8.9'
 
       - name: Compile Android Project (Gradle)
         working-directory: ${{ env.PROJECT_DIR }}
