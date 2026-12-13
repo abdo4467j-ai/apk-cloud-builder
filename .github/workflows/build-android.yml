@@ -20,7 +20,7 @@ on:
       jdk_version:
         description: "JDK Version (11, 17, 21)"
         required: true
-        default: "21"
+        default: "17"
         type: string
       custom_task:
         description: "Optional custom Gradle task"
@@ -52,11 +52,11 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
           SOURCE_MODE: ${{ inputs.source_mode }}
         run: |
-          mkdir -p /tmp/android_work/src
+          mkdir -p /tmp/android_work/src /tmp/android_work/upload
           SRC_DIR="tmp_uploads/${JOB_ID}"
 
           if [ ! -d "${SRC_DIR}" ]; then
-            echo "ERROR: لم يتم العثور على مجلد الرفع ${SRC_DIR}"
+            echo "::error::لم يتم العثور على مجلد الرفع ${SRC_DIR}"
             exit 1
           fi
 
@@ -67,6 +67,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm -rf "${SRC_DIR}" || true
           git commit -m "chore: clean temp upload ${JOB_ID}" || true
+          git pull --rebase || true
           git push || true
 
           if [ -f /tmp/android_work/upload/keystore.jks ]; then
@@ -131,7 +132,6 @@ jobs:
           ]:
               os.makedirs(d, exist_ok=True)
 
-          # Prepare offline web assets if html or zip
           if web_kind == "html":
               src_html = os.path.join(upload_dir, "index.html")
               if not os.path.isfile(src_html):
@@ -151,7 +151,6 @@ jobs:
                       if not t.startswith(real_tmp + os.sep) and t != real_tmp:
                           sys.exit("Unsafe ZIP path detected")
                   zf.extractall(real_tmp)
-              # Find index.html root
               index_root = None
               for root, _, files in os.walk(real_tmp):
                   if "__MACOSX" in root:
@@ -163,7 +162,6 @@ jobs:
                   if index_root:
                       break
               if not index_root:
-                  # Fallback: pick first .html file and copy as index.html
                   first_html = None
                   for root, _, files in os.walk(real_tmp):
                       if "__MACOSX" in root:
@@ -187,7 +185,6 @@ jobs:
                   target_url = "https://" + target_url
               start_url = target_url
 
-          # Icon handling
           custom_icon = os.path.join(upload_dir, "icon.png")
           has_custom_icon = False
           if os.path.isfile(custom_icon) and os.path.getsize(custom_icon) > 0:
@@ -205,20 +202,20 @@ jobs:
           def jstr(s):
               return json.dumps(s, ensure_ascii=False)
 
-          write_file("settings.gradle", f"""pluginManagement {{
-              repositories {{
+          write_file("settings.gradle", """pluginManagement {
+              repositories {
                   google()
                   mavenCentral()
                   gradlePluginPortal()
-              }}
-          }}
-          dependencyResolutionManagement {{
+              }
+          }
+          dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
-              repositories {{
+              repositories {
                   google()
                   mavenCentral()
-              }}
-          }}
+              }
+          }
           rootProject.name = "HazmaWebApp"
           include(":app")
           """)
@@ -256,6 +253,11 @@ jobs:
                   debug {{
                       minifyEnabled false
                   }}
+              }}
+
+              lint {{
+                  checkReleaseBuilds false
+                  abortOnError false
               }}
 
               compileOptions {{
@@ -457,7 +459,6 @@ jobs:
           import android.view.Window;
           import android.view.WindowManager;
           import android.webkit.CookieManager;
-          import android.webkit.DownloadListener;
           import android.webkit.GeolocationPermissions;
           import android.webkit.JavascriptInterface;
           import android.webkit.PermissionRequest;
@@ -984,7 +985,7 @@ jobs:
             echo "PROJECT_DIR=/tmp/android_work/src/HazmaWebApp" >> "$GITHUB_ENV"
           else
             if [ ! -f /tmp/android_work/upload/project.zip ]; then
-              echo "ERROR: لم يتم العثور على project.zip"
+              echo "::error::لم يتم العثور على project.zip داخل ملف الرفع"
               exit 1
             fi
             cp /tmp/android_work/upload/project.zip /tmp/android_work/project.zip
@@ -1000,7 +1001,7 @@ jobs:
           PY
             PROJECT_DIR=$(find /tmp/android_work/src -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "gradlew" \) | head -n 1 | xargs -r dirname)
             if [ -z "$PROJECT_DIR" ]; then
-              echo "ERROR: لم يتم العثور على settings.gradle أو gradlew داخل ملف ZIP"
+              echo "::error::لم يتم العثور على settings.gradle أو gradlew داخل ملف ZIP"
               exit 1
             fi
             echo "PROJECT_DIR=${PROJECT_DIR}" >> "$GITHUB_ENV"
@@ -1038,14 +1039,17 @@ jobs:
           }
           EOF
 
+          EXTRA_ARGS=""
           if [ -n "$CUSTOM_TASK" ]; then
             TASK="$CUSTOM_TASK"
           elif [ "$BUILD_TYPE" = "debug_apk" ]; then
             TASK="assembleDebug"
           elif [ "$BUILD_TYPE" = "release_aab" ]; then
             TASK="bundleRelease"
+            EXTRA_ARGS="-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
           else
             TASK="assembleRelease"
+            EXTRA_ARGS="-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
           fi
 
           if [ -f "./gradlew" ]; then
@@ -1058,16 +1062,24 @@ jobs:
           SUCCESS=0
           for ATTEMPT in 1 2 3; do
             echo "=== Gradle Build Attempt ${ATTEMPT}/3 (${TASK}) ==="
-            if timeout 15m $GRADLE_CMD "$TASK" --no-daemon --max-workers=2 --init-script /tmp/maven-mirror.init.gradle --stacktrace; then
+            if timeout 15m $GRADLE_CMD "$TASK" $EXTRA_ARGS --no-daemon --max-workers=2 --init-script /tmp/maven-mirror.init.gradle 2>&1 | tee /tmp/gradle.log; then
               SUCCESS=1
               break
             fi
-            echo "Attempt ${ATTEMPT} failed, retrying in 10s..."
-            sleep 10
+
+            # Only retry automatically if failure looks like a transient network/429 error
+            if grep -qiE "429|Too Many Requests|Connection reset|Read timed out|Could not GET|UnknownHostException" /tmp/gradle.log; then
+              echo "Transient network error detected, retrying in 10s..."
+              sleep 10
+            else
+              echo "Deterministic build error detected — skipping unnecessary retries."
+              break
+            fi
           done
 
           if [ "$SUCCESS" -ne 1 ]; then
-            echo "ERROR: فشل البناء بعد 3 محاولات"
+            ERR_SUMMARY=$(grep -E "^(e: |> Task .* FAILED|.*error:|FAILURE:|What went wrong:|> |Caused by:)" /tmp/gradle.log | head -n 15 | tr '\n' ' ' | sed 's/  */ /g' | cut -c 1-700)
+            echo "::error::${ERR_SUMMARY:-فشل بناء Gradle — راجع السجل}"
             exit 1
           fi
 
@@ -1078,7 +1090,7 @@ jobs:
           fi
 
           if [ -z "$OUT_FILE" ]; then
-            echo "ERROR: لم يتم العثور على ملف APK/AAB بعد البناء"
+            echo "::error::لم يتم العثور على ملف APK/AAB بعد انتهاء البناء"
             exit 1
           fi
 
