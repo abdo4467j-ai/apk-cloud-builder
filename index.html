@@ -439,13 +439,13 @@
           <div class="space-y-1.5">
             <label for="jdkSelect" class="block text-xs font-semibold text-[#475467]">بيئة Java JDK</label>
             <div class="seg-group grid grid-cols-3 gap-1" id="jdkSegs">
-              <button type="button" data-jdk="21" class="seg-btn active py-2 text-xs font-semibold font-mono-code text-center">JDK 21</button>
-              <button type="button" data-jdk="17" class="seg-btn py-2 text-xs font-semibold font-mono-code text-center">JDK 17</button>
+              <button type="button" data-jdk="17" class="seg-btn active py-2 text-xs font-semibold font-mono-code text-center">JDK 17</button>
+              <button type="button" data-jdk="21" class="seg-btn py-2 text-xs font-semibold font-mono-code text-center">JDK 21</button>
               <button type="button" data-jdk="11" class="seg-btn py-2 text-xs font-semibold font-mono-code text-center">JDK 11</button>
             </div>
             <select id="jdkSelect" class="sr-only" aria-label="بيئة Java JDK">
-              <option value="21" selected>21</option>
-              <option value="17">17</option>
+              <option value="17" selected>17</option>
+              <option value="21">21</option>
               <option value="11">11</option>
             </select>
           </div>
@@ -548,9 +548,12 @@
           </div>
         </div>
 
-        <div id="errorCard" class="hidden rounded-2xl bg-rose-50 p-4 space-y-1">
-          <p class="text-xs font-bold text-rose-700">توقفت عملية البناء</p>
-          <p id="errorMessage" class="text-xs text-rose-600 leading-relaxed"></p>
+        <div id="errorCard" class="hidden rounded-2xl bg-rose-50 p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-rose-700">توقفت عملية البناء</p>
+            <a id="errorRunLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-bold text-rose-700 underline underline-offset-4">فتح سجل Actions</a>
+          </div>
+          <p id="errorMessage" class="text-xs text-rose-700 leading-relaxed whitespace-pre-wrap break-words"></p>
         </div>
 
         <div class="space-y-2">
@@ -748,6 +751,7 @@
         btnResetBuild: document.getElementById("btnResetBuild"),
         errorCard: document.getElementById("errorCard"),
         errorMessage: document.getElementById("errorMessage"),
+        errorRunLink: document.getElementById("errorRunLink"),
         consoleOutput: document.getElementById("consoleOutput"),
         btnCopyLogs: document.getElementById("btnCopyLogs"),
         historyCount: document.getElementById("historyCount"),
@@ -1323,11 +1327,34 @@
                 } else {
                   renderPipeline(3, "failed");
                   upsertHistory({ jobId, status: "failed" });
-                  els.errorMessage.textContent = `فشلت عملية البناء في GitHub Actions (${run.conclusion}). يمكنك مراجعة التفاصيل في تبويب Actions داخل مستودعك.`;
+                  let detailMsg = `فشلت عملية البناء (${run.conclusion}).`;
+                  try {
+                    const jRes2 = await fetch(run.jobs_url, { headers: ghHeaders(token) });
+                    if (jRes2.ok) {
+                      const jData2 = await jRes2.json();
+                      const jobObj2 = (jData2.jobs || [])[0];
+                      if (jobObj2 && jobObj2.id) {
+                        const aRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/check-runs/${jobObj2.id}/annotations`, { headers: ghHeaders(token) });
+                        if (aRes.ok) {
+                          const anns = await aRes.json();
+                          const errAnns = (Array.isArray(anns) ? anns : []).filter((a) => a.annotation_level === "failure" && a.message && !a.message.includes("Process completed with exit code"));
+                          if (errAnns.length) {
+                            detailMsg = errAnns.map((a) => a.message).join("\n");
+                          }
+                        }
+                      }
+                    }
+                  } catch (_) {}
+                  els.errorMessage.textContent = detailMsg;
+                  if (run.html_url) {
+                    els.errorRunLink.href = run.html_url;
+                    els.errorRunLink.classList.remove("hidden");
+                  }
                   els.errorCard.classList.remove("hidden");
-                  logs.push(`[Error] Run failed: ${run.html_url}`);
+                  logs.push(`[Error] ${detailMsg}`);
+                  logs.push(`[Link] ${run.html_url}`);
                   updateConsole(logs);
-                  showToast("فشل البناء", "error");
+                  showToast("فشل البناء — راجع سبب الخطأ بالأسفل", "error");
                 }
               }
             } catch (_) {}
