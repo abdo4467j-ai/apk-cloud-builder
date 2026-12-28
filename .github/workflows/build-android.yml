@@ -1,37 +1,43 @@
-name: Build & Sign Android Project (GitHub-Only)
+name: Hazma v4 — Android Cloud Builder
 
 on:
   workflow_dispatch:
     inputs:
       job_id:
-        description: "Unique Job ID"
+        description: "Unique Build Job ID"
         required: true
-        type: string
-      source_mode:
-        description: "gradle | web2apk"
-        required: false
-        default: "gradle"
         type: string
       build_type:
-        description: "release_apk | debug_apk | release_aab"
-        required: true
+        description: "Output Artifact Type"
+        required: false
         default: "release_apk"
-        type: string
+        type: choice
+        options:
+          - release_apk
+          - release_aab
+          - debug_apk
       jdk_version:
-        description: "JDK Version (11, 17, 21)"
-        required: true
-        default: "17"
-        type: string
-      custom_task:
-        description: "Optional custom Gradle task"
+        description: "Java JDK Version (auto detects from AGP)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "17"
+          - "21"
+      app_slug_override:
+        description: "Optional English filename slug (e.g. BayChat)"
         required: false
         default: ""
         type: string
       signing_mode:
-        description: "auto | custom"
-        required: true
-        default: "auto"
-        type: string
+        description: "Signing Mode"
+        required: false
+        default: "auto_persistent"
+        type: choice
+        options:
+          - auto_persistent
+          - custom
 
 permissions:
   contents: write
@@ -39,7 +45,7 @@ permissions:
 jobs:
   build_android:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout Repository
@@ -47,1010 +53,258 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Stage Project & Prepare Build
+      - name: Extract Project, Detect App Metadata & Pre-Flight Auto-Fix
+        id: prep
         env:
           JOB_ID: ${{ inputs.job_id }}
-          SOURCE_MODE: ${{ inputs.source_mode }}
+          JDK_INPUT: ${{ inputs.jdk_version }}
+          SLUG_OVERRIDE: ${{ inputs.app_slug_override }}
+          BUILD_TYPE: ${{ inputs.build_type }}
         run: |
-          mkdir -p /tmp/android_work/src /tmp/android_work/upload
-          SRC_DIR="tmp_uploads/${JOB_ID}"
+          set -euo pipefail
+          WORK_DIR="/tmp/android_work"
+          SRC_DIR="${WORK_DIR}/src"
+          rm -rf "$WORK_DIR"
+          mkdir -p "$SRC_DIR"
 
-          if [ ! -d "${SRC_DIR}" ]; then
-            echo "::error::لم يتم العثور على مجلد الرفع ${SRC_DIR}"
+          UPLOAD_DIR="tmp_uploads/${JOB_ID}"
+          if [ ! -f "${UPLOAD_DIR}/project.zip" ]; then
+            echo "::error::لم يتم العثور على ملف project.zip في ${UPLOAD_DIR}"
             exit 1
           fi
 
-          cp -r "${SRC_DIR}/." /tmp/android_work/upload/
+          # Copy optional custom keystore/signing config if uploaded
+          [ -f "${UPLOAD_DIR}/keystore.jks" ] && cp "${UPLOAD_DIR}/keystore.jks" "${WORK_DIR}/custom_keystore.jks"
+          [ -f "${UPLOAD_DIR}/signing.json" ] && cp "${UPLOAD_DIR}/signing.json" "${WORK_DIR}/custom_signing.json"
 
-          # Immediately remove temporary upload from repo
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm -rf "${SRC_DIR}" || true
-          git commit -m "chore: clean temp upload ${JOB_ID}" || true
-          git pull --rebase || true
-          git push || true
+          # Extract project zip
+          unzip -q "${UPLOAD_DIR}/project.zip" -d "${WORK_DIR}/raw"
 
-          if [ -f /tmp/android_work/upload/keystore.jks ]; then
-            cp /tmp/android_work/upload/keystore.jks /tmp/android_work/keystore.jks
+          # Locate actual Gradle root (handles nested single folder inside ZIP)
+          GRADLE_ROOT=$(find "${WORK_DIR}/raw" -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -print -quit | xargs -r dirname)
+          if [ -z "${GRADLE_ROOT:-}" ]; then
+            GRADLE_ROOT=$(find "${WORK_DIR}/raw" -maxdepth 3 \( -name "build.gradle" -o -name "build.gradle.kts" \) -print -quit | xargs -r dirname)
           fi
-          if [ -f /tmp/android_work/upload/signing.json ]; then
-            cp /tmp/android_work/upload/signing.json /tmp/android_work/signing.json
+          if [ -z "${GRADLE_ROOT:-}" ]; then
+            echo "::error::الأرشيف لا يحتوي على مشروع Android Gradle صالح (لم يتم العثور على settings.gradle أو build.gradle)"
+            exit 1
           fi
 
-          if [ "$SOURCE_MODE" = "web2apk" ] || [ -f /tmp/android_work/upload/web_config.json ]; then
-            echo "Mode: Web-to-APK Native Shell Generator"
-            python3 - << 'PY'
-          import json, os, re, shutil, sys, zipfile
-          from xml.sax.saxutils import escape
+          cp -a "${GRADLE_ROOT}/." "$SRC_DIR/"
+          echo "PROJECT_DIR=${SRC_DIR}" >> "$GITHUB_ENV"
 
-          upload_dir = "/tmp/android_work/upload"
-          proj_dir = "/tmp/android_work/src/HazmaWebApp"
-          os.makedirs(proj_dir, exist_ok=True)
+          # Parse metadata + apply Pre-Flight Auto-Fixes using Python 3
+          python3 - << 'PYEOF'
+          import os, re, glob, xml.etree.ElementTree as ET
 
-          cfg_path = os.path.join(upload_dir, "web_config.json")
-          if not os.path.isfile(cfg_path):
-              sys.exit("ERROR: web_config.json is missing")
+          src = "/tmp/android_work/src"
+          slug_override = os.environ.get("SLUG_OVERRIDE", "").strip()
+          jdk_input = os.environ.get("JDK_INPUT", "auto").strip()
 
-          with open(cfg_path, "r", encoding="utf-8") as f:
-              cfg = json.load(f)
-
-          web_kind = cfg.get("web_kind", "url")
-          target_url = (cfg.get("url") or "").strip()
-          app_name = (cfg.get("app_name") or "تطبيقي").strip()
-          pkg = (cfg.get("package_id") or "com.hazma.webapp").strip().lower()
-          if not re.match(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", pkg):
-              pkg = "com.hazma.webapp"
-          version_name = str(cfg.get("version_name") or "1.0").strip()
-          try:
-              version_code = max(1, int(cfg.get("version_code") or 1))
-          except Exception:
-              version_code = 1
-          theme_color = (cfg.get("theme_color") or "#111318").strip()
-          if not re.match(r"^#[0-9a-fA-F]{6}$", theme_color):
-              theme_color = "#111318"
-          dark_icons = bool(cfg.get("status_bar_dark_icons", False))
-          pull_refresh = bool(cfg.get("pull_to_refresh", True))
-          fullscreen = bool(cfg.get("fullscreen", False))
-          orientation = cfg.get("orientation", "unspecified")
-          if orientation not in ("unspecified", "portrait", "landscape"):
-              orientation = "unspecified"
-          enable_camera = bool(cfg.get("enable_camera_mic", True))
-          enable_location = bool(cfg.get("enable_location", True))
-          enable_notifs = bool(cfg.get("enable_notifications", True))
-
-          pkg_path = pkg.replace(".", "/")
-          java_dir = os.path.join(proj_dir, "app/src/main/java", pkg_path)
-          res_dir = os.path.join(proj_dir, "app/src/main/res")
-          www_dir = os.path.join(proj_dir, "app/src/main/assets/www")
-          for d in [
-              java_dir,
-              os.path.join(res_dir, "values"),
-              os.path.join(res_dir, "xml"),
-              os.path.join(res_dir, "drawable"),
-              os.path.join(res_dir, "drawable-nodpi"),
-              www_dir,
+          # 1. Locate app module build.gradle(.kts)
+          app_gradle = None
+          for candidate in [
+              os.path.join(src, "app", "build.gradle"),
+              os.path.join(src, "app", "build.gradle.kts"),
           ]:
-              os.makedirs(d, exist_ok=True)
-
-          if web_kind == "html":
-              src_html = os.path.join(upload_dir, "index.html")
-              if not os.path.isfile(src_html):
-                  sys.exit("ERROR: index.html not found in upload")
-              shutil.copy2(src_html, os.path.join(www_dir, "index.html"))
-              start_url = "https://appassets.androidplatform.net/assets/www/index.html"
-          elif web_kind == "zip":
-              src_zip = os.path.join(upload_dir, "web_bundle.zip")
-              if not os.path.isfile(src_zip):
-                  sys.exit("ERROR: web_bundle.zip not found in upload")
-              tmp_extract = "/tmp/android_work/web_extract"
-              os.makedirs(tmp_extract, exist_ok=True)
-              real_tmp = os.path.realpath(tmp_extract)
-              with zipfile.ZipFile(src_zip, "r") as zf:
-                  for m in zf.infolist():
-                      t = os.path.realpath(os.path.join(real_tmp, m.filename))
-                      if not t.startswith(real_tmp + os.sep) and t != real_tmp:
-                          sys.exit("Unsafe ZIP path detected")
-                  zf.extractall(real_tmp)
-              index_root = None
-              for root, _, files in os.walk(real_tmp):
-                  if "__MACOSX" in root:
-                      continue
-                  for fn in files:
-                      if fn.lower() == "index.html":
-                          index_root = root
-                          break
-                  if index_root:
+              if os.path.isfile(candidate):
+                  app_gradle = candidate
+                  break
+          if not app_gradle:
+              for p in glob.glob(os.path.join(src, "*", "build.gradle*")):
+                  with open(p, "r", encoding="utf-8", errors="ignore") as f:
+                      txt = f.read()
+                  if "com.android.application" in txt:
+                      app_gradle = p
                       break
-              if not index_root:
-                  first_html = None
-                  for root, _, files in os.walk(real_tmp):
-                      if "__MACOSX" in root:
-                          continue
-                      for fn in files:
-                          if fn.lower().endswith(".html"):
-                              first_html = (root, fn)
+
+          app_id = "com.hazma.app"
+          version_name = "1.0.0"
+          version_code = "1"
+          has_check_release_false = False
+          has_release_signing_cfg = False
+
+          if app_gradle:
+              with open(app_gradle, "r", encoding="utf-8", errors="ignore") as f:
+                  gtxt = f.read()
+              m_id = re.search(r'applicationId\s*=?\s*["\']([^"\']+)["\']', gtxt)
+              if not m_id:
+                  m_id = re.search(r'namespace\s*=?\s*["\']([^"\']+)["\']', gtxt)
+              if m_id:
+                  app_id = m_id.group(1).strip()
+
+              m_vn = re.search(r'versionName\s*=?\s*["\']([^"\']+)["\']', gtxt)
+              if m_vn:
+                  version_name = m_vn.group(1).strip()
+
+              m_vc = re.search(r'versionCode\s*=?\s*(\d+)', gtxt)
+              if m_vc:
+                  version_code = m_vc.group(1).strip()
+
+              if re.search(r'checkReleaseBuilds\s*=?\s*false', gtxt):
+                  has_check_release_false = True
+
+              if re.search(r'signingConfig\s*=?\s*signingConfigs\.', gtxt):
+                  has_release_signing_cfg = True
+
+          # 2. Extract app_name from strings.xml
+          app_display_name = ""
+          app_dir = os.path.dirname(app_gradle) if app_gradle else os.path.join(src, "app")
+          for sp in [
+              os.path.join(app_dir, "src", "main", "res", "values", "strings.xml"),
+              os.path.join(app_dir, "src", "main", "res", "values-ar", "strings.xml"),
+          ]:
+              if os.path.isfile(sp):
+                  try:
+                      tree = ET.parse(sp)
+                      for el in tree.getroot().findall("string"):
+                          if el.attrib.get("name") == "app_name" and el.text:
+                              app_display_name = el.text.strip()
                               break
-                      if first_html:
+                  except Exception:
+                      pass
+              if app_display_name:
+                  break
+
+          # 3. Build clean ASCII slug for GitHub Release filename (GitHub strips non-ASCII)
+          def clean_ascii_slug(raw):
+              s = re.sub(r'[^A-Za-z0-9]+', '-', raw).strip('-')
+              return s
+
+          app_slug = clean_ascii_slug(slug_override) if slug_override else ""
+          if not app_slug and app_display_name:
+              ascii_from_name = clean_ascii_slug(app_display_name)
+              if len(ascii_from_name) >= 2:
+                  app_slug = ascii_from_name
+          if not app_slug:
+              parts = [p for p in app_id.split(".") if p and p.lower() not in ("com", "org", "net", "io", "app", "android")]
+              if parts:
+                  app_slug = "".join(p.capitalize() for p in parts)
+              else:
+                  app_slug = "AndroidApp"
+
+          if not app_display_name:
+              app_display_name = app_slug
+
+          clean_vn = re.sub(r'[^A-Za-z0-9._-]+', '', version_name.lstrip('vV')) or "1.0.0"
+
+          # 4. Auto-detect JDK version from AGP version
+          chosen_jdk = jdk_input
+          if chosen_jdk == "auto":
+              agp_ver = None
+              for fp in [
+                  os.path.join(src, "build.gradle"),
+                  os.path.join(src, "build.gradle.kts"),
+                  os.path.join(src, "settings.gradle"),
+                  os.path.join(src, "settings.gradle.kts"),
+                  os.path.join(src, "gradle", "libs.versions.toml"),
+              ]:
+                  if os.path.isfile(fp):
+                      with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+                          c = f.read()
+                      m = re.search(r'(?:com\.android\.application|com\.android\.tools\.build:gradle|agp)[^\n]*?(\d+\.\d+\.\d+)', c)
+                      if m:
+                          agp_ver = m.group(1)
                           break
-                  if not first_html:
-                      sys.exit("ERROR: لم يتم العثور على ملف index.html داخل ملف ZIP")
-                  index_root = first_html[0]
-                  shutil.copy2(os.path.join(index_root, first_html[1]), os.path.join(index_root, "index.html"))
-              shutil.copytree(index_root, www_dir, dirs_exist_ok=True)
-              start_url = "https://appassets.androidplatform.net/assets/www/index.html"
-          else:
-              if not target_url:
-                  sys.exit("ERROR: Website URL is empty")
-              if not re.match(r"^https?://", target_url, re.I):
-                  target_url = "https://" + target_url
-              start_url = target_url
-
-          custom_icon = os.path.join(upload_dir, "icon.png")
-          has_custom_icon = False
-          if os.path.isfile(custom_icon) and os.path.getsize(custom_icon) > 0:
-              shutil.copy2(custom_icon, os.path.join(res_dir, "drawable-nodpi/ic_app_logo.png"))
-              has_custom_icon = True
-
-          icon_ref = "@drawable/ic_app_logo" if has_custom_icon else "@drawable/ic_launcher_vector"
-
-          def write_file(rel_path, content):
-              full = os.path.join(proj_dir, rel_path)
-              os.makedirs(os.path.dirname(full), exist_ok=True)
-              with open(full, "w", encoding="utf-8") as f:
-                  f.write(content)
-
-          def jstr(s):
-              return json.dumps(s, ensure_ascii=False)
-
-          write_file("settings.gradle", """pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "HazmaWebApp"
-          include(":app")
-          """)
-
-          write_file("gradle.properties", """org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-          """)
-
-          write_file("build.gradle", """plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          """)
-
-          write_file("app/build.gradle", f"""plugins {{
-              id 'com.android.application'
-          }}
-
-          android {{
-              namespace '{pkg}'
-              compileSdk 35
-
-              defaultConfig {{
-                  applicationId '{pkg}'
-                  minSdk 24
-                  targetSdk 35
-                  versionCode {version_code}
-                  versionName {jstr(version_name)}
-              }}
-
-              buildTypes {{
-                  release {{
-                      minifyEnabled false
-                  }}
-                  debug {{
-                      minifyEnabled false
-                  }}
-              }}
-
-              lint {{
-                  checkReleaseBuilds false
-                  abortOnError false
-              }}
-
-              compileOptions {{
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }}
-          }}
-
-          dependencies {{
-              implementation 'androidx.appcompat:appcompat:1.7.0'
-              implementation 'androidx.core:core:1.15.0'
-              implementation 'androidx.webkit:webkit:1.12.1'
-              implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
-          }}
-          """)
-
-          perms = [
-              '    <uses-permission android:name="android.permission.INTERNET" />',
-              '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
-              '    <uses-permission android:name="android.permission.VIBRATE" />',
-          ]
-          if enable_notifs:
-              perms.append('    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />')
-              perms.append('    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />')
-          if enable_camera:
-              perms.append('    <uses-permission android:name="android.permission.CAMERA" />')
-              perms.append('    <uses-permission android:name="android.permission.RECORD_AUDIO" />')
-              perms.append('    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />')
-          if enable_location:
-              perms.append('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />')
-              perms.append('    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />')
-
-          write_file("app/src/main/AndroidManifest.xml", f"""<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-          {chr(10).join(perms)}
-
-              <uses-feature android:name="android.hardware.camera" android:required="false" />
-
-              <application
-                  android:allowBackup="true"
-                  android:hardwareAccelerated="true"
-                  android:icon="{icon_ref}"
-                  android:roundIcon="{icon_ref}"
-                  android:label="@string/app_name"
-                  android:supportsRtl="true"
-                  android:usesCleartextTraffic="true"
-                  android:theme="@style/AppTheme">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="{orientation}"
-                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-
-                  <receiver
-                      android:name=".HazmaNotificationReceiver"
-                      android:exported="false" />
-
-                  <provider
-                      android:name="androidx.core.content.FileProvider"
-                      android:authorities="{pkg}.fileprovider"
-                      android:exported="false"
-                      android:grantUriPermissions="true">
-                      <meta-data
-                          android:name="android.support.FILE_PROVIDER_PATHS"
-                          android:resource="@xml/file_paths" />
-                  </provider>
-              </application>
-          </manifest>
-          """)
-
-          write_file("app/src/main/res/values/strings.xml", f"""<?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">{escape(app_name)}</string>
-          </resources>
-          """)
-
-          write_file("app/src/main/res/values/styles.xml", f"""<?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
-                  <item name="colorPrimary">{theme_color}</item>
-                  <item name="colorPrimaryDark">{theme_color}</item>
-                  <item name="colorAccent">{theme_color}</item>
-                  <item name="android:windowBackground">{theme_color}</item>
-              </style>
-          </resources>
-          """)
-
-          write_file("app/src/main/res/xml/file_paths.xml", """<?xml version="1.0" encoding="utf-8"?>
-          <paths>
-              <cache-path name="cache" path="." />
-              <external-cache-path name="external_cache" path="." />
-              <files-path name="files" path="." />
-          </paths>
-          """)
-
-          write_file("app/src/main/res/drawable/ic_launcher_vector.xml", f"""<?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="{theme_color}" android:pathData="M0,0h108v108h-108z" />
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M54,26 L78,39.5 L78,68.5 L54,82 L30,68.5 L30,39.5 Z M54,34 L37,43.5 L54,53 L71,43.5 Z M36,50 L36,64.8 L51,73.2 L51,58.4 Z M72,50 L57,58.4 L57,73.2 L72,64.8 Z" />
-          </vector>
-          """)
-
-          write_file(f"app/src/main/java/{pkg_path}/HazmaNotificationReceiver.java", f"""package {pkg};
-
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.PendingIntent;
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.os.Build;
-          import androidx.core.app.NotificationCompat;
-
-          public class HazmaNotificationReceiver extends BroadcastReceiver {{
-              public static final String CHANNEL_ID = "hazma_notifications";
-
-              public static void ensureChannel(Context ctx) {{
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
-                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-                      if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {{
-                          NotificationChannel ch = new NotificationChannel(
-                              CHANNEL_ID, "تنبيهات التطبيق", NotificationManager.IMPORTANCE_HIGH
-                          );
-                          ch.enableVibration(true);
-                          nm.createNotificationChannel(ch);
-                      }}
-                  }}
-              }}
-
-              public static void showNow(Context ctx, int id, String title, String body) {{
-                  ensureChannel(ctx);
-                  Intent launch = new Intent(ctx, MainActivity.class);
-                  launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                  PendingIntent pi = PendingIntent.getActivity(
-                      ctx, id, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-                  NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
-                      .setSmallIcon(android.R.drawable.ic_dialog_info)
-                      .setContentTitle(title == null || title.isEmpty() ? ctx.getString(R.string.app_name) : title)
-                      .setContentText(body == null ? "" : body)
-                      .setStyle(new NotificationCompat.BigTextStyle().bigText(body == null ? "" : body))
-                      .setAutoCancel(true)
-                      .setPriority(NotificationCompat.PRIORITY_HIGH)
-                      .setContentIntent(pi);
-                  NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-                  if (nm != null) {{
-                      nm.notify(id, b.build());
-                  }}
-              }}
-
-              @Override
-              public void onReceive(Context context, Intent intent) {{
-                  int id = intent.getIntExtra("id", (int) (System.currentTimeMillis() % 100000));
-                  String title = intent.getStringExtra("title");
-                  String body = intent.getStringExtra("body");
-                  showNow(context, id, title, body);
-              }}
-          }}
-          """)
-
-          write_file(f"app/src/main/java/{pkg_path}/MainActivity.java", f"""package {pkg};
-
-          import android.Manifest;
-          import android.annotation.SuppressLint;
-          import android.app.Activity;
-          import android.app.AlarmManager;
-          import android.app.DownloadManager;
-          import android.app.PendingIntent;
-          import android.content.ClipData;
-          import android.content.ClipboardManager;
-          import android.content.ContentValues;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.pm.PackageManager;
-          import android.graphics.Color;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.Environment;
-          import android.os.VibrationEffect;
-          import android.os.Vibrator;
-          import android.os.VibratorManager;
-          import android.provider.MediaStore;
-          import android.util.Base64;
-          import android.view.View;
-          import android.view.ViewGroup;
-          import android.view.Window;
-          import android.view.WindowManager;
-          import android.webkit.CookieManager;
-          import android.webkit.GeolocationPermissions;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.PermissionRequest;
-          import android.webkit.URLUtil;
-          import android.webkit.ValueCallback;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebResourceError;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceResponse;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.FrameLayout;
-          import android.widget.Toast;
-
-          import androidx.activity.OnBackPressedCallback;
-          import androidx.activity.result.ActivityResultLauncher;
-          import androidx.activity.result.contract.ActivityResultContracts;
-          import androidx.appcompat.app.AppCompatActivity;
-          import androidx.core.content.ContextCompat;
-          import androidx.core.content.FileProvider;
-          import androidx.core.view.WindowInsetsControllerCompat;
-          import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-          import androidx.webkit.WebViewAssetLoader;
-
-          import java.io.File;
-          import java.io.FileOutputStream;
-          import java.io.OutputStream;
-          import java.util.ArrayList;
-          import java.util.List;
-
-          public class MainActivity extends AppCompatActivity {{
-              private static final String START_URL = {jstr(start_url)};
-              private static final String THEME_COLOR = {jstr(theme_color)};
-              private static final boolean DARK_STATUS_ICONS = {"true" if dark_icons else "false"};
-              private static final boolean PULL_TO_REFRESH = {"true" if pull_refresh else "false"};
-              private static final boolean FULLSCREEN = {"true" if fullscreen else "false"};
-              private static final boolean ENABLE_NOTIFS = {"true" if enable_notifs else "false"};
-              private static final boolean IS_OFFLINE_BUNDLE = {"true" if web_kind in ("html", "zip") else "false"};
-
-              private WebView webView;
-              private SwipeRefreshLayout swipeRefresh;
-              private FrameLayout rootLayout;
-              private View customView;
-              private WebChromeClient.CustomViewCallback customViewCallback;
-
-              private ValueCallback<Uri[]> filePathCallback;
-              private Uri cameraPhotoUri;
-              private PermissionRequest pendingWebPermission;
-              private String pendingGeoOrigin;
-              private GeolocationPermissions.Callback pendingGeoCallback;
-              private long lastBackPress = 0L;
-
-              private ActivityResultLauncher<Intent> fileChooserLauncher;
-              private ActivityResultLauncher<String[]> permissionLauncher;
-
-              @SuppressLint("SetJavaScriptEnabled")
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {{
-                  super.onCreate(savedInstanceState);
-                  applyWindowStyle(THEME_COLOR, DARK_STATUS_ICONS);
-                  HazmaNotificationReceiver.ensureChannel(this);
-
-                  fileChooserLauncher = registerForActivityResult(
-                      new ActivityResultContracts.StartActivityForResult(),
-                      result -> {{
-                          if (filePathCallback == null) return;
-                          Uri[] results = null;
-                          if (result.getResultCode() == Activity.RESULT_OK) {{
-                              Intent data = result.getData();
-                              if (data == null || (data.getData() == null && data.getClipData() == null)) {{
-                                  if (cameraPhotoUri != null) results = new Uri[]{{ cameraPhotoUri }};
-                              }} else if (data.getClipData() != null) {{
-                                  int count = data.getClipData().getItemCount();
-                                  results = new Uri[count];
-                                  for (int i = 0; i < count; i++) {{
-                                      results[i] = data.getClipData().getItemAt(i).getUri();
-                                  }}
-                              }} else if (data.getData() != null) {{
-                                  results = new Uri[]{{ data.getData() }};
-                              }}
-                          }}
-                          filePathCallback.onReceiveValue(results);
-                          filePathCallback = null;
-                          cameraPhotoUri = null;
-                      }}
-                  );
-
-                  permissionLauncher = registerForActivityResult(
-                      new ActivityResultContracts.RequestMultiplePermissions(),
-                      grants -> {{
-                          if (pendingWebPermission != null) {{
-                              boolean anyGranted = false;
-                              for (Boolean v : grants.values()) {{
-                                  if (Boolean.TRUE.equals(v)) anyGranted = true;
-                              }}
-                              if (anyGranted) {{
-                                  pendingWebPermission.grant(pendingWebPermission.getResources());
-                              }} else {{
-                                  pendingWebPermission.deny();
-                              }}
-                              pendingWebPermission = null;
-                          }}
-                          if (pendingGeoCallback != null && pendingGeoOrigin != null) {{
-                              boolean locOk = Boolean.TRUE.equals(grants.get(Manifest.permission.ACCESS_FINE_LOCATION))
-                                  || Boolean.TRUE.equals(grants.get(Manifest.permission.ACCESS_COARSE_LOCATION));
-                              pendingGeoCallback.invoke(pendingGeoOrigin, locOk, false);
-                              pendingGeoCallback = null;
-                              pendingGeoOrigin = null;
-                          }}
-                      }}
-                  );
-
-                  if (ENABLE_NOTIFS && Build.VERSION.SDK_INT >= 33) {{
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {{
-                          permissionLauncher.launch(new String[]{{ Manifest.permission.POST_NOTIFICATIONS }});
-                      }}
-                  }}
-
-                  rootLayout = new FrameLayout(this);
-                  rootLayout.setLayoutParams(new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                  ));
-
-                  webView = new WebView(this);
-                  webView.setLayoutParams(new ViewGroup.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                  ));
-
-                  if (PULL_TO_REFRESH && !IS_OFFLINE_BUNDLE) {{
-                      swipeRefresh = new SwipeRefreshLayout(this);
-                      swipeRefresh.setColorSchemeColors(Color.parseColor(THEME_COLOR));
-                      swipeRefresh.addView(webView);
-                      swipeRefresh.setOnRefreshListener(() -> webView.reload());
-                      webView.setOnScrollChangeListener((v, sx, sy, osx, osy) -> swipeRefresh.setEnabled(sy == 0));
-                      rootLayout.addView(swipeRefresh);
-                  }} else {{
-                      rootLayout.addView(webView);
-                  }}
-                  setContentView(rootLayout);
-
-                  WebSettings s = webView.getSettings();
-                  s.setJavaScriptEnabled(true);
-                  s.setDomStorageEnabled(true);
-                  s.setDatabaseEnabled(true);
-                  s.setAllowFileAccess(true);
-                  s.setAllowContentAccess(true);
-                  s.setGeolocationEnabled(true);
-                  s.setJavaScriptCanOpenWindowsAutomatically(true);
-                  s.setSupportMultipleWindows(false);
-                  s.setMediaPlaybackRequiresUserGesture(false);
-                  s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-                  s.setUseWideViewPort(true);
-                  s.setLoadWithOverviewMode(true);
-                  s.setBuiltInZoomControls(false);
-
-                  CookieManager cm = CookieManager.getInstance();
-                  cm.setAcceptCookie(true);
-                  cm.setAcceptThirdPartyCookies(webView, true);
-
-                  webView.addJavascriptInterface(new HazmaBridge(), "Hazma");
-
-                  final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                      .build();
-
-                  webView.setWebViewClient(new WebViewClient() {{
-                      @Override
-                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {{
-                          if (IS_OFFLINE_BUNDLE) {{
-                              WebResourceResponse resp = assetLoader.shouldInterceptRequest(request.getUrl());
-                              if (resp != null) return resp;
-                          }}
-                          return super.shouldInterceptRequest(view, request);
-                      }}
-
-                      @Override
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {{
-                          Uri uri = request.getUrl();
-                          String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-                          if (scheme.equals("http") || scheme.equals("https")) {{
-                              return false;
-                          }}
-                          try {{
-                              Intent intent = scheme.equals("intent")
-                                  ? Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
-                                  : new Intent(Intent.ACTION_VIEW, uri);
-                              startActivity(intent);
-                          }} catch (Exception e) {{
-                              Toast.makeText(MainActivity.this, "لا يوجد تطبيق لفتح هذا الرابط", Toast.LENGTH_SHORT).show();
-                          }}
-                          return true;
-                      }}
-
-                      @Override
-                      public void onPageFinished(WebView view, String url) {{
-                          if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
-                          injectBridgePolyfills(view);
-                      }}
-
-                      @Override
-                      public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {{
-                          if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
-                          if (!IS_OFFLINE_BUNDLE && request.isForMainFrame()) {{
-                              String offlineHtml = "<!DOCTYPE html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
-                                  + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                                  + "<style>body{{font-family:sans-serif;background:#f5f6f8;color:#111318;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}}"
-                                  + ".card{{background:#fff;border-radius:24px;padding:32px 24px;box-shadow:0 8px 28px rgba(0,0,0,.06);max-width:340px;width:100%}}"
-                                  + "button{{background:" + THEME_COLOR + ";color:#fff;border:0;border-radius:14px;padding:12px 24px;font-size:15px;font-weight:700;margin-top:16px;width:100%}}</style></head>"
-                                  + "<body><div class='card'><h3>تعذر الاتصال بالإنترنت</h3><p style='color:#667085;font-size:14px'>تحقق من اتصالك بالشبكة ثم أعد المحاولة.</p>"
-                                  + "<button onclick=\\"location.href='" + START_URL + "'\\">إعادة المحاولة</button></div></body></html>";
-                              view.loadDataWithBaseURL(null, offlineHtml, "text/html", "UTF-8", null);
-                          }}
-                      }}
-                  }});
-
-                  webView.setWebChromeClient(new WebChromeClient() {{
-                      @Override
-                      public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> cb, FileChooserParams params) {{
-                          if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                          filePathCallback = cb;
-                          try {{
-                              Intent contentIntent = params.createIntent();
-                              contentIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-
-                              List<Intent> extraIntents = new ArrayList<>();
-                              try {{
-                                  File photoFile = File.createTempFile("cam_", ".jpg", getCacheDir());
-                                  cameraPhotoUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", photoFile);
-                                  Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                                  camIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraPhotoUri);
-                                  extraIntents.add(camIntent);
-                              }} catch (Exception ignored) {{
-                                  cameraPhotoUri = null;
-                              }}
-
-                              Intent chooser = Intent.createChooser(contentIntent, "اختر ملفاً أو التقط صورة");
-                              if (!extraIntents.isEmpty()) {{
-                                  chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, extraIntents.toArray(new Intent[0]));
-                              }}
-                              fileChooserLauncher.launch(chooser);
-                              return true;
-                          }} catch (Exception e) {{
-                              filePathCallback = null;
-                              Toast.makeText(MainActivity.this, "تعذر فتح منتقي الملفات", Toast.LENGTH_SHORT).show();
-                              return false;
-                          }}
-                      }}
-
-                      @Override
-                      public void onPermissionRequest(PermissionRequest request) {{
-                          List<String> needed = new ArrayList<>();
-                          for (String r : request.getResources()) {{
-                              if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)
-                                  && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {{
-                                  needed.add(Manifest.permission.CAMERA);
-                              }}
-                              if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)
-                                  && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {{
-                                  needed.add(Manifest.permission.RECORD_AUDIO);
-                              }}
-                          }}
-                          if (needed.isEmpty()) {{
-                              request.grant(request.getResources());
-                          }} else {{
-                              pendingWebPermission = request;
-                              permissionLauncher.launch(needed.toArray(new String[0]));
-                          }}
-                      }}
-
-                      @Override
-                      public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {{
-                          if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {{
-                              callback.invoke(origin, true, false);
-                          }} else {{
-                              pendingGeoOrigin = origin;
-                              pendingGeoCallback = callback;
-                              permissionLauncher.launch(new String[]{{ Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }});
-                          }}
-                      }}
-
-                      @Override
-                      public void onShowCustomView(View view, CustomViewCallback callback) {{
-                          if (customView != null) {{
-                              callback.onCustomViewHidden();
-                              return;
-                          }}
-                          customView = view;
-                          customViewCallback = callback;
-                          rootLayout.addView(view, new FrameLayout.LayoutParams(
-                              ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                          ));
-                      }}
-
-                      @Override
-                      public void onHideCustomView() {{
-                          if (customView != null) {{
-                              rootLayout.removeView(customView);
-                              customView = null;
-                              if (customViewCallback != null) customViewCallback.onCustomViewHidden();
-                              customViewCallback = null;
-                          }}
-                      }}
-                  }});
-
-                  webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {{
-                      if (url != null && (url.startsWith("blob:") || url.startsWith("data:"))) {{
-                          String js = "(function(){{fetch('" + url.replace("'", "\\\\'") + "').then(r=>r.blob()).then(b=>{{var fr=new FileReader();fr.onloadend=function(){{var s=String(fr.result||'');var idx=s.indexOf(',');window.Hazma.saveBase64File(idx>=0?s.slice(idx+1):s,'download_' + Date.now(),b.type||'application/octet-stream');}};fr.readAsDataURL(b);}});}})();";
-                          webView.evaluateJavascript(js, null);
-                          return;
-                      }}
-                      try {{
-                          DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-                          req.setMimeType(mimeType);
-                          String cookies = CookieManager.getInstance().getCookie(url);
-                          if (cookies != null) req.addRequestHeader("cookie", cookies);
-                          req.addRequestHeader("User-Agent", userAgent);
-                          String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
-                          req.setTitle(fileName);
-                          req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                          req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-                          DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-                          if (dm != null) dm.enqueue(req);
-                          Toast.makeText(MainActivity.this, "جاري تحميل " + fileName, Toast.LENGTH_SHORT).show();
-                      }} catch (Exception e) {{
-                          Toast.makeText(MainActivity.this, "تعذر بدء التحميل", Toast.LENGTH_SHORT).show();
-                      }}
-                  }});
-
-                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {{
-                      @Override
-                      public void handleOnBackPressed() {{
-                          if (customView != null) {{
-                              rootLayout.removeView(customView);
-                              customView = null;
-                              if (customViewCallback != null) customViewCallback.onCustomViewHidden();
-                              customViewCallback = null;
-                              return;
-                          }}
-                          if (webView.canGoBack()) {{
-                              webView.goBack();
-                          }} else {{
-                              long now = System.currentTimeMillis();
-                              if (now - lastBackPress < 1800) {{
-                                  finish();
-                              }} else {{
-                                  lastBackPress = now;
-                                  Toast.makeText(MainActivity.this, "اضغط مرة أخرى للخروج", Toast.LENGTH_SHORT).show();
-                              }}
-                          }}
-                      }}
-                  }});
-
-                  webView.loadUrl(START_URL);
-              }}
-
-              private void applyWindowStyle(String hexColor, boolean darkIcons) {{
-                  Window w = getWindow();
-                  if (FULLSCREEN) {{
-                      w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                  }}
-                  try {{
-                      w.setStatusBarColor(Color.parseColor(hexColor));
-                  }} catch (Exception ignored) {{}}
-                  WindowInsetsControllerCompat ctrl = new WindowInsetsControllerCompat(w, w.getDecorView());
-                  ctrl.setAppearanceLightStatusBars(darkIcons);
-              }}
-
-              private void injectBridgePolyfills(WebView view) {{
-                  String js = "(function(){{"
-                      + "if(window.__hazmaPolyfilled) return; window.__hazmaPolyfilled = true;"
-                      + "if(window.Hazma){{"
-                      + "  function NativeNotification(title, opts){{"
-                      + "    opts = opts || {{}};"
-                      + "    window.Hazma.notify(String(title||''), String(opts.body||''));"
-                      + "  }}"
-                      + "  NativeNotification.permission = 'granted';"
-                      + "  NativeNotification.requestPermission = function(cb){{ if(cb) cb('granted'); return Promise.resolve('granted'); }};"
-                      + "  window.Notification = NativeNotification;"
-                      + "  if(!navigator.share){{"
-                      + "    navigator.share = function(d){{ d=d||{{}}; window.Hazma.share(String(d.title||''), String(d.text||''), String(d.url||'')); return Promise.resolve(); }};"
-                      + "  }}"
-                      + "}}"
-                      + "}})();";
-                  view.evaluateJavascript(js, null);
-              }}
-
-              private class HazmaBridge {{
-                  @JavascriptInterface
-                  public void notify(String title, String body) {{
-                      int id = (int) (System.currentTimeMillis() % 100000);
-                      HazmaNotificationReceiver.showNow(MainActivity.this, id, title, body);
-                  }}
-
-                  @JavascriptInterface
-                  public void scheduleNotification(int id, String title, String body, int delaySeconds) {{
-                      long triggerAt = System.currentTimeMillis() + Math.max(1, delaySeconds) * 1000L;
-                      Intent i = new Intent(MainActivity.this, HazmaNotificationReceiver.class);
-                      i.putExtra("id", id);
-                      i.putExtra("title", title);
-                      i.putExtra("body", body);
-                      PendingIntent pi = PendingIntent.getBroadcast(
-                          MainActivity.this, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                      );
-                      AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-                      if (am == null) return;
-                      try {{
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {{
-                              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                          }} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
-                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                          }} else {{
-                              am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                          }}
-                      }} catch (SecurityException e) {{
-                          am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                      }}
-                  }}
-
-                  @JavascriptInterface
-                  public void cancelNotification(int id) {{
-                      Intent i = new Intent(MainActivity.this, HazmaNotificationReceiver.class);
-                      PendingIntent pi = PendingIntent.getBroadcast(
-                          MainActivity.this, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                      );
-                      AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-                      if (am != null) am.cancel(pi);
-                  }}
-
-                  @JavascriptInterface
-                  public void vibrate(long ms) {{
-                      long dur = Math.max(10L, Math.min(ms, 2000L));
-                      try {{
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {{
-                              VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-                              if (vm != null) vm.getDefaultVibrator().vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
-                          }} else {{
-                              Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-                              if (v != null) {{
-                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
-                                      v.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
-                                  }} else {{
-                                      v.vibrate(dur);
-                                  }}
-                              }}
-                          }}
-                      }} catch (Exception ignored) {{}}
-                  }}
-
-                  @JavascriptInterface
-                  public void share(String title, String text, String url) {{
-                      StringBuilder sb = new StringBuilder();
-                      if (text != null && !text.isEmpty()) sb.append(text);
-                      if (url != null && !url.isEmpty()) {{
-                          if (sb.length() > 0) sb.append("\\n");
-                          sb.append(url);
-                      }}
-                      Intent intent = new Intent(Intent.ACTION_SEND);
-                      intent.setType("text/plain");
-                      if (title != null && !title.isEmpty()) intent.putExtra(Intent.EXTRA_SUBJECT, title);
-                      intent.putExtra(Intent.EXTRA_TEXT, sb.toString());
-                      startActivity(Intent.createChooser(intent, "مشاركة عبر"));
-                  }}
-
-                  @JavascriptInterface
-                  public void copyText(String text) {{
-                      ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                      if (cm != null) {{
-                          cm.setPrimaryClip(ClipData.newPlainText("copied", text == null ? "" : text));
-                      }}
-                  }}
-
-                  @JavascriptInterface
-                  public void toast(String msg) {{
-                      runOnUiThread(() -> Toast.makeText(MainActivity.this, msg == null ? "" : msg, Toast.LENGTH_SHORT).show());
-                  }}
-
-                  @JavascriptInterface
-                  public void setStatusBarColor(String hex, boolean darkIcons) {{
-                      runOnUiThread(() -> applyWindowStyle(hex, darkIcons));
-                  }}
-
-                  @JavascriptInterface
-                  public void saveBase64File(String base64Data, String fileName, String mimeType) {{
-                      try {{
-                          byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
-                          String safeName = (fileName == null || fileName.trim().isEmpty()) ? ("file_" + System.currentTimeMillis()) : fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
-                          String safeMime = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType;
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {{
-                              ContentValues cv = new ContentValues();
-                              cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                              cv.put(MediaStore.Downloads.MIME_TYPE, safeMime);
-                              cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                              Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                              if (uri != null) {{
-                                  try (OutputStream os = getContentResolver().openOutputStream(uri)) {{
-                                      if (os != null) os.write(bytes);
-                                  }}
-                              }}
-                          }} else {{
-                              File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                              if (!dir.exists()) dir.mkdirs();
-                              try (FileOutputStream fos = new FileOutputStream(new File(dir, safeName))) {{
-                                  fos.write(bytes);
-                              }}
-                          }}
-                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم الحفظ في التنزيلات: " + safeName, Toast.LENGTH_SHORT).show());
-                      }} catch (Exception e) {{
-                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تعذر حفظ الملف", Toast.LENGTH_SHORT).show());
-                      }}
-                  }}
-
-                  @JavascriptInterface
-                  public String getDeviceInfo() {{
-                      return "{{\\\"isNativeApp\\\":true,\\\"sdk\\\":" + Build.VERSION.SDK_INT
-                          + ",\\\"packageName\\\":\\\"" + getPackageName() + "\\\"}}";
-                  }}
-              }}
-          }}
-          """)
-
-          print("Generated HazmaWebApp successfully at:", proj_dir)
-          PY
-            echo "PROJECT_DIR=/tmp/android_work/src/HazmaWebApp" >> "$GITHUB_ENV"
-          else
-            if [ ! -f /tmp/android_work/upload/project.zip ]; then
-              echo "::error::لم يتم العثور على project.zip داخل ملف الرفع"
-              exit 1
-            fi
-            cp /tmp/android_work/upload/project.zip /tmp/android_work/project.zip
-            python3 - << 'PY'
-          import os, zipfile, sys
-          dest = os.path.realpath("/tmp/android_work/src")
-          with zipfile.ZipFile("/tmp/android_work/project.zip", "r") as zf:
-              for member in zf.infolist():
-                  target = os.path.realpath(os.path.join(dest, member.filename))
-                  if not target.startswith(dest + os.sep) and target != dest:
-                      sys.exit("Unsafe ZIP path detected (Zip Slip)")
-              zf.extractall(dest)
-          PY
-            PROJECT_DIR=$(find /tmp/android_work/src -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "gradlew" \) | head -n 1 | xargs -r dirname)
-            if [ -z "$PROJECT_DIR" ]; then
-              echo "::error::لم يتم العثور على settings.gradle أو gradlew داخل ملف ZIP"
-              exit 1
-            fi
-            echo "PROJECT_DIR=${PROJECT_DIR}" >> "$GITHUB_ENV"
-          fi
-
-      - name: Setup Java JDK ${{ inputs.jdk_version }}
+              if agp_ver:
+                  major, minor = [int(x) for x in agp_ver.split(".")[:2]]
+                  chosen_jdk = "21" if (major > 8 or (major == 8 and minor >= 7)) else "17"
+              else:
+                  chosen_jdk = "17"
+
+          # 5. PRE-FLIGHT AUTO-FIXES
+          fixes = []
+
+          # Fix A: Remove conflicting allprojects { repositories } when FAIL_ON_PROJECT_REPOS is active
+          settings_path = None
+          for cand in ["settings.gradle", "settings.gradle.kts"]:
+              p = os.path.join(src, cand)
+              if os.path.isfile(p):
+                  settings_path = p
+                  break
+          root_build = None
+          for cand in ["build.gradle", "build.gradle.kts"]:
+              p = os.path.join(src, cand)
+              if os.path.isfile(p):
+                  root_build = p
+                  break
+          if settings_path and root_build:
+              with open(settings_path, "r", encoding="utf-8", errors="ignore") as f:
+                  stxt = f.read()
+              if "FAIL_ON_PROJECT_REPOS" in stxt:
+                  with open(root_build, "r", encoding="utf-8", errors="ignore") as f:
+                      rtxt = f.read()
+                  new_rtxt = re.sub(r'allprojects\s*\{\s*repositories\s*\{[^}]*\}\s*\}', '// [Hazma AutoFix] Removed conflicting allprojects.repositories', rtxt, flags=re.S)
+                  if new_rtxt != rtxt:
+                      with open(root_build, "w", encoding="utf-8") as f:
+                          f.write(new_rtxt)
+                      fixes.append("إزالة تعارض allprojects.repositories مع FAIL_ON_PROJECT_REPOS")
+
+          # Fix B: Ensure gradle.properties has android.useAndroidX=true and healthy heap
+          gp_path = os.path.join(src, "gradle.properties")
+          gp_txt = ""
+          if os.path.isfile(gp_path):
+              with open(gp_path, "r", encoding="utf-8", errors="ignore") as f:
+                  gp_txt = f.read()
+          gp_changed = False
+          if "android.useAndroidX" not in gp_txt:
+              gp_txt += "\nandroid.useAndroidX=true\n"
+              gp_changed = True
+              fixes.append("تفعيل android.useAndroidX=true")
+          if "org.gradle.jvmargs" not in gp_txt:
+              gp_txt += "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n"
+              gp_changed = True
+          if gp_changed:
+              with open(gp_path, "w", encoding="utf-8") as f:
+                  f.write(gp_txt)
+
+          # Fix C: Normalize gradlew CRLF
+          gradlew = os.path.join(src, "gradlew")
+          if os.path.isfile(gradlew):
+              with open(gradlew, "rb") as f:
+                  raw_gw = f.read()
+              if b"\r\n" in raw_gw:
+                  with open(gradlew, "wb") as f:
+                      f.write(raw_gw.replace(b"\r\n", b"\n"))
+                  fixes.append("تنظيف نهايات الأسطر في gradlew")
+
+          # Export environment variables
+          env_file = os.environ["GITHUB_ENV"]
+          out_file = os.environ["GITHUB_OUTPUT"]
+          with open(env_file, "a", encoding="utf-8") as ef:
+              ef.write(f"APP_ID={app_id}\n")
+              ef.write(f"APP_SLUG={app_slug}\n")
+              ef.write(f"APP_DISPLAY_NAME={app_display_name}\n")
+              ef.write(f"VERSION_NAME={clean_vn}\n")
+              ef.write(f"VERSION_CODE={version_code}\n")
+              ef.write(f"HAS_CHECK_RELEASE_FALSE={'true' if has_check_release_false else 'false'}\n")
+              ef.write(f"HAS_RELEASE_SIGNING_CFG={'true' if has_release_signing_cfg else 'false'}\n")
+              ef.write(f"PREFLIGHT_FIXES={' | '.join(fixes) if fixes else 'none'}\n")
+          with open(out_file, "a", encoding="utf-8") as of:
+              of.write(f"jdk_version={chosen_jdk}\n")
+
+          print(f"[Hazma] Detected App: {app_display_name} ({app_id}) | Slug: {app_slug} | v{clean_vn} ({version_code}) | JDK: {chosen_jdk}")
+          if fixes:
+              print("[Hazma AutoFix]: " + " ; ".join(fixes))
+          PYEOF
+
+      - name: Setup Java JDK ${{ steps.prep.outputs.jdk_version }}
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: ${{ inputs.jdk_version }}
+          java-version: ${{ steps.prep.outputs.jdk_version }}
 
-      - name: Setup Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: "8.9"
 
       - name: Compile Android Project (Gradle)
-        working-directory: ${{ env.PROJECT_DIR }}
         env:
           BUILD_TYPE: ${{ inputs.build_type }}
-          CUSTOM_TASK: ${{ inputs.custom_task }}
         run: |
-          set -o pipefail
-          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
-
-          cat << 'EOF' > /tmp/maven-mirror.init.gradle
-          def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
-          gradle.beforeSettings { settings ->
-              settings.pluginManagement.repositories {
-                  maven { url mirrorUrl }
-              }
-              settings.dependencyResolutionManagement.repositories {
-                  maven { url mirrorUrl }
-              }
-          }
-          EOF
-
-          EXTRA_ARGS=""
-          if [ -n "$CUSTOM_TASK" ]; then
-            TASK="$CUSTOM_TASK"
-          elif [ "$BUILD_TYPE" = "debug_apk" ]; then
-            TASK="assembleDebug"
-          elif [ "$BUILD_TYPE" = "release_aab" ]; then
-            TASK="bundleRelease"
-            EXTRA_ARGS="-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
-          else
-            TASK="assembleRelease"
-            EXTRA_ARGS="-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
-          fi
+          set -euo pipefail
+          cd "$PROJECT_DIR"
 
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
@@ -1059,101 +313,193 @@ jobs:
             GRADLE_CMD="gradle"
           fi
 
-          SUCCESS=0
-          for ATTEMPT in 1 2 3; do
-            echo "=== Gradle Build Attempt ${ATTEMPT}/3 (${TASK}) ==="
-            if timeout 15m $GRADLE_CMD "$TASK" $EXTRA_ARGS --no-daemon --max-workers=2 --init-script /tmp/maven-mirror.init.gradle 2>&1 | tee /tmp/gradle.log; then
-              SUCCESS=1
-              break
-            fi
-
-            # Only retry automatically if failure looks like a transient network/429 error
-            if grep -qiE "429|Too Many Requests|Connection reset|Read timed out|Could not GET|UnknownHostException" /tmp/gradle.log; then
-              echo "Transient network error detected, retrying in 10s..."
-              sleep 10
-            else
-              echo "Deterministic build error detected — skipping unnecessary retries."
-              break
-            fi
-          done
-
-          if [ "$SUCCESS" -ne 1 ]; then
-            ERR_SUMMARY=$(grep -E "^(e: |> Task .* FAILED|.*error:|FAILURE:|What went wrong:|> |Caused by:)" /tmp/gradle.log | head -n 15 | tr '\n' ' ' | sed 's/  */ /g' | cut -c 1-700)
-            echo "::error::${ERR_SUMMARY:-فشل بناء Gradle — راجع السجل}"
-            exit 1
+          # Avoid -x lintVitalRelease crash when checkReleaseBuilds=false is set
+          LINT_EXCLUDES=""
+          if [ "$HAS_CHECK_RELEASE_FALSE" != "true" ]; then
+            LINT_EXCLUDES="-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
           fi
 
-          if [ "$BUILD_TYPE" = "release_aab" ]; then
-            OUT_FILE=$(find . -path "*/build/outputs/bundle/*" -name "*.aab" | head -n 1)
+          if [ "$BUILD_TYPE" = "debug_apk" ]; then
+            $GRADLE_CMD assembleDebug --no-daemon --stacktrace
+            OUT_FILE=$(find . -path "*/build/outputs/apk/debug/*.apk" -type f | head -n 1)
+          elif [ "$BUILD_TYPE" = "release_aab" ]; then
+            $GRADLE_CMD bundleRelease $LINT_EXCLUDES --no-daemon --stacktrace
+            OUT_FILE=$(find . -path "*/build/outputs/bundle/release/*.aab" -type f | head -n 1)
           else
-            OUT_FILE=$(find . -path "*/build/outputs/apk/*" -name "*.apk" | head -n 1)
+            $GRADLE_CMD assembleRelease $LINT_EXCLUDES --no-daemon --stacktrace
+            OUT_FILE=$(find . -path "*/build/outputs/apk/release/*.apk" -type f | sort | head -n 1)
           fi
 
-          if [ -z "$OUT_FILE" ]; then
-            echo "::error::لم يتم العثور على ملف APK/AAB بعد انتهاء البناء"
+          if [ -z "${OUT_FILE:-}" ]; then
+            echo "::error::لم يتم العثور على ملف APK/AAB الناتج بعد اكتمال Gradle"
             exit 1
           fi
 
           cp "$OUT_FILE" /tmp/android_work/raw_artifact
           echo "RAW_EXT=${OUT_FILE##*.}" >> "$GITHUB_ENV"
+          echo "RAW_OUT_NAME=$(basename "$OUT_FILE")" >> "$GITHUB_ENV"
+          echo "[Hazma] Build succeeded: $OUT_FILE"
 
-      - name: Zipalign & Sign APK / AAB
+      - name: Auto-Detect App & Persistent Per-Client Signing
         env:
-          JOB_ID: ${{ inputs.job_id }}
           SIGNING_MODE: ${{ inputs.signing_mode }}
           BUILD_TYPE: ${{ inputs.build_type }}
+          KEYSTORE_MASTER_SECRET: ${{ secrets.KEYSTORE_MASTER_SECRET }}
         run: |
+          set -euo pipefail
           BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
           ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
           APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
 
           if [ "$BUILD_TYPE" = "debug_apk" ]; then
-            cp /tmp/android_work/raw_artifact "/tmp/android_work/app-${JOB_ID}-debug.apk"
-            echo "FINAL_ARTIFACT=/tmp/android_work/app-${JOB_ID}-debug.apk" >> "$GITHUB_ENV"
+            FINAL_NAME="${APP_SLUG}-v${VERSION_NAME}-debug.apk"
+            cp /tmp/android_work/raw_artifact "/tmp/android_work/${FINAL_NAME}"
+            echo "FINAL_ARTIFACT=/tmp/android_work/${FINAL_NAME}" >> "$GITHUB_ENV"
+            echo "FINAL_FILE_NAME=${FINAL_NAME}" >> "$GITHUB_ENV"
+            echo "SIGNING_STATUS=نسخة تجريبية (Debug)" >> "$GITHUB_ENV"
             exit 0
           fi
 
-          if [ "$SIGNING_MODE" = "custom" ] && [ -f /tmp/android_work/keystore.jks ]; then
-            KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/signing.json)
-            STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/signing.json)
-            KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/signing.json)
+          FINAL_NAME="${APP_SLUG}-v${VERSION_NAME}.${RAW_EXT}"
+          echo "FINAL_FILE_NAME=${FINAL_NAME}" >> "$GITHUB_ENV"
+
+          # 1. Custom uploaded keystore takes priority
+          if [ "$SIGNING_MODE" = "custom" ] && [ -f /tmp/android_work/custom_keystore.jks ]; then
+            KS_FILE="/tmp/android_work/custom_keystore.jks"
+            KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/custom_signing.json)
+            STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/custom_signing.json)
+            KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/custom_signing.json)
+            SIGNING_STATUS="مفتاح مخصص مرفوع يدوياً"
+          # 2. If project already self-signed via its own build.gradle signingConfig (e.g. embedded client .jks)
+          elif [ "$HAS_RELEASE_SIGNING_CFG" = "true" ] && [ "$RAW_EXT" = "apk" ] && "$APKSIGNER" verify /tmp/android_work/raw_artifact >/dev/null 2>&1; then
+            cp /tmp/android_work/raw_artifact "/tmp/android_work/${FINAL_NAME}"
+            echo "FINAL_ARTIFACT=/tmp/android_work/${FINAL_NAME}" >> "$GITHUB_ENV"
+            echo "SIGNING_STATUS=توقيع المشروع المدمج (محفوظ)" >> "$GITHUB_ENV"
+            echo "[Hazma] Preserved project's own embedded release signature."
+            exit 0
+          # 3. Automatic Persistent Per-App Encrypted Keystore (keystores/<APP_ID>.jks.enc)
           else
-            KEY_ALIAS="releasekey"
-            STORE_PASS="androidcloud123"
-            KEY_PASS="androidcloud123"
-            keytool -genkeypair -v \
-              -keystore /tmp/android_work/keystore.jks \
-              -alias "$KEY_ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-              -dname "CN=Hazma Builder, OU=Mobile, O=Hazma, L=City, S=State, C=US"
+            mkdir -p keystores
+            SAFE_ID=$(echo "$APP_ID" | tr -cd 'A-Za-z0-9._-')
+            ENC_KS="keystores/${SAFE_ID}.jks.enc"
+            KS_FILE="/tmp/android_work/app_persistent.jks"
+            KEY_ALIAS="hazma_release"
+            STORE_PASS="Hazma_${SAFE_ID}_Key#2026"
+            KEY_PASS="$STORE_PASS"
+
+            if [ -n "${KEYSTORE_MASTER_SECRET:-}" ] && [ -f "$ENC_KS" ]; then
+              openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
+                -in "$ENC_KS" -out "$KS_FILE" -pass "pass:${KEYSTORE_MASTER_SECRET}"
+              SIGNING_STATUS="توقيع دائم متطابق (تحديث مباشر)"
+              echo "[Hazma] Reused existing persistent keystore for ${APP_ID}"
+            elif [ -n "${KEYSTORE_MASTER_SECRET:-}" ]; then
+              keytool -genkeypair -v \
+                -keystore "$KS_FILE" \
+                -alias "$KEY_ALIAS" \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+                -dname "CN=${APP_SLUG}, OU=Android, O=Hazma, L=City, S=State, C=US"
+              openssl enc -e -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+                -in "$KS_FILE" -out "$ENC_KS" -pass "pass:${KEYSTORE_MASTER_SECRET}"
+              echo "NEW_KEYSTORE_PATH=${ENC_KS}" >> "$GITHUB_ENV"
+              SIGNING_STATUS="مفتاح دائم جديد (محفوظ ومشفّر للتحديثات القادمة)"
+              echo "[Hazma] Generated & encrypted new persistent keystore for ${APP_ID}"
+            else
+              echo "::warning::KEYSTORE_MASTER_SECRET غير مضبوط في GitHub Secrets — سيتم التوقيع بمفتاح مؤقت. أضف KEYSTORE_MASTER_SECRET لتفعيل التوقيع الدائم."
+              keytool -genkeypair -v \
+                -keystore "$KS_FILE" \
+                -alias "$KEY_ALIAS" \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+                -dname "CN=${APP_SLUG}, OU=Android, O=Hazma, L=City, S=State, C=US"
+              SIGNING_STATUS="مفتاح مؤقت (أضف KEYSTORE_MASTER_SECRET لتوحيد التوقيع)"
+            fi
           fi
 
           if [ "$RAW_EXT" = "aab" ]; then
-            cp /tmp/android_work/raw_artifact "/tmp/android_work/app-${JOB_ID}-release.aab"
+            cp /tmp/android_work/raw_artifact "/tmp/android_work/${FINAL_NAME}"
             jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
-              -keystore /tmp/android_work/keystore.jks \
+              -keystore "$KS_FILE" \
               -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-              "/tmp/android_work/app-${JOB_ID}-release.aab" "$KEY_ALIAS"
-            echo "FINAL_ARTIFACT=/tmp/android_work/app-${JOB_ID}-release.aab" >> "$GITHUB_ENV"
+              "/tmp/android_work/${FINAL_NAME}" "$KEY_ALIAS"
           else
             "$ZIPALIGN" -p -f -v 4 /tmp/android_work/raw_artifact /tmp/android_work/aligned.apk
             "$APKSIGNER" sign \
-              --ks /tmp/android_work/keystore.jks \
+              --ks "$KS_FILE" \
               --ks-key-alias "$KEY_ALIAS" \
               --ks-pass "pass:${STORE_PASS}" \
               --key-pass "pass:${KEY_PASS}" \
-              --out "/tmp/android_work/app-${JOB_ID}-release.apk" \
+              --out "/tmp/android_work/${FINAL_NAME}" \
               /tmp/android_work/aligned.apk
-            "$APKSIGNER" verify "/tmp/android_work/app-${JOB_ID}-release.apk"
-            echo "FINAL_ARTIFACT=/tmp/android_work/app-${JOB_ID}-release.apk" >> "$GITHUB_ENV"
+            "$APKSIGNER" verify "/tmp/android_work/${FINAL_NAME}"
           fi
 
-      - name: Publish Signed APK as GitHub Release
+          echo "FINAL_ARTIFACT=/tmp/android_work/${FINAL_NAME}" >> "$GITHUB_ENV"
+          echo "SIGNING_STATUS=${SIGNING_STATUS}" >> "$GITHUB_ENV"
+
+      - name: Save Encrypted Keystore & Cleanup Upload Staging
+        if: always()
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          git config user.name "Hazma Builder Bot"
+          git config user.email "actions@users.noreply.github.com"
+
+          CHANGED=0
+          if [ -d "tmp_uploads/${JOB_ID}" ]; then
+            git rm -rf "tmp_uploads/${JOB_ID}" >/dev/null 2>&1 || rm -rf "tmp_uploads/${JOB_ID}"
+            CHANGED=1
+          fi
+          if [ -n "${NEW_KEYSTORE_PATH:-}" ] && [ -f "${NEW_KEYSTORE_PATH}" ]; then
+            git add "${NEW_KEYSTORE_PATH}"
+            CHANGED=1
+          fi
+
+          if [ "$CHANGED" = "1" ] && ! git diff --cached --quiet; then
+            git commit -m "hazma: sync keystore & cleanup staging ${JOB_ID}"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}" || true
+          fi
+
+      - name: Publish Permanent GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           JOB_ID: ${{ inputs.job_id }}
+          BUILD_TYPE: ${{ inputs.build_type }}
         run: |
-          gh release create "build-${JOB_ID}" "${FINAL_ARTIFACT}" \
-            --title "Build #${JOB_ID}" \
-            --notes "Built & signed automatically by Hazma Android Cloud Builder."
+          set -euo pipefail
+          export FILE_SIZE=$(stat -c%s "${FINAL_ARTIFACT}")
+          RELEASE_TAG="${APP_SLUG}-v${VERSION_NAME}-${JOB_ID}"
+
+          META_JSON=$(python3 - << 'PYEOF'
+          import json, os
+          meta = {
+              "appId": os.environ.get("APP_ID", ""),
+              "appSlug": os.environ.get("APP_SLUG", ""),
+              "appName": os.environ.get("APP_DISPLAY_NAME", ""),
+              "versionName": os.environ.get("VERSION_NAME", ""),
+              "versionCode": os.environ.get("VERSION_CODE", ""),
+              "fileName": os.environ.get("FINAL_FILE_NAME", ""),
+              "fileSize": int(os.environ.get("FILE_SIZE", "0")),
+              "signingStatus": os.environ.get("SIGNING_STATUS", ""),
+              "buildType": os.environ.get("BUILD_TYPE", ""),
+              "jobId": os.environ.get("JOB_ID", ""),
+              "preflightFixes": os.environ.get("PREFLIGHT_FIXES", "none")
+          }
+          print(json.dumps(meta, ensure_ascii=False))
+          PYEOF
+          )
+
+          NOTES=$(cat <<EOF
+          **التطبيق:** ${APP_DISPLAY_NAME} (\`${APP_ID}\`)
+          **الإصدار:** v${VERSION_NAME} (Code: ${VERSION_CODE})
+          **الملف:** \`${FINAL_FILE_NAME}\`
+          **حالة التوقيع:** ${SIGNING_STATUS}
+          <!-- HAZMA_META:${META_JSON} -->
+          EOF
+          )
+
+          gh release create "${RELEASE_TAG}" "${FINAL_ARTIFACT}" \
+            --title "${APP_DISPLAY_NAME} v${VERSION_NAME}" \
+            --notes "${NOTES}"
