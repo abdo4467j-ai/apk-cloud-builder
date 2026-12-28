@@ -1,4 +1,4 @@
-const CACHE_NAME = "hazma-v4-shell-3";
+const CACHE_NAME = "hazma-v4-shell-4";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

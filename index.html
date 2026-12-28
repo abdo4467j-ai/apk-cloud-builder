@@ -1227,7 +1227,7 @@
         </div>
         <div class="field">
           <label for="cfgGeminiKey">Gemini API Key (يُحفظ على هاتفك فقط)</label>
-          <input type="password" id="cfgGeminiKey" class="input ltr" placeholder="AIzaSy..." />
+          <input type="password" id="cfgGeminiKey" class="input ltr" placeholder="الصق مفتاح Gemini API هنا" />
         </div>
         <div class="field">
           <label for="cfgGeminiModel">موديل التشخيص</label>
@@ -2116,18 +2116,36 @@
   "gemini_pro_prompt": "برومبت عربي احترافي جاهز للنسخ واللصق وإرساله مباشرة إلى Gemini Pro لإصلاح هذا الخطأ في مشروع الأندرويد، يتضمن: السياق الدقيق للخطأ، مقتطف رسالة الخطأ الحقيقية، الملف والسطر، والمطلوب إصلاحه بدقة دون كسر باقي المشروع."
 }`;
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.cfg.geminiModel || "gemini-3.8-flash")}:generateContent?key=${encodeURIComponent(state.cfg.geminiKey)}`;
-        const resp = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${snippet}` }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
-          })
-        });
+        // Smart Auto-Fallback Chain on 503 (High Demand) / 429 (Quota) / 404
+        const preferred = state.cfg.geminiModel || "gemini-3.8-flash";
+        const fallbackChain = [...new Set([preferred, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-neon", "gemini-3.5-flash-lite"])];
+        let data = null;
+        let usedModel = preferred;
+        let lastErr = "";
 
-        if (!resp.ok) throw new Error(`Gemini API (${resp.status}): ${(await resp.text()).slice(0, 140)}`);
-        const data = await resp.json();
+        for (const modelId of fallbackChain) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(state.cfg.geminiKey)}`;
+          const resp = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${snippet}` }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+            })
+          });
+          if (resp.ok) {
+            data = await resp.json();
+            usedModel = modelId;
+            break;
+          }
+          const errBody = await resp.text();
+          lastErr = `Gemini API (${resp.status} — ${modelId}): ${errBody.slice(0, 160)}`;
+          // Stop immediately on invalid API key (400/401/403), otherwise try next fallback model on 503/429/404
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            throw new Error(lastErr);
+          }
+        }
+        if (!data) throw new Error(lastErr || "جميع النماذج مشغولة مؤقتاً — حاول بعد ثوانٍ.");
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         let parsed = null;
         try { parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, "").trim()); } catch (_) {
@@ -2137,7 +2155,7 @@
           };
         }
 
-        $("aiExplainText").textContent = parsed.explanation_ar || "—";
+        $("aiExplainText").textContent = `${parsed.explanation_ar || "—"}\n\n— تم التحليل عبر: ${usedModel}`;
         $("aiFixPrompt").textContent = parsed.gemini_pro_prompt || "—";
         $("aiLoadingCard").classList.add("hidden");
         $("aiResultWrap").classList.remove("hidden");
@@ -2145,7 +2163,7 @@
         $("aiLoadingCard").classList.add("hidden");
         $("aiResultWrap").classList.remove("hidden");
         $("aiExplainText").textContent = `تعذّر إتمام التحليل بالذكاء الاصطناعي:\n${e.message}`;
-        $("aiFixPrompt").textContent = "تحقق من صحة Gemini API Key في القائمة الجانبية ثم أعد المحاولة.";
+        $("aiFixPrompt").textContent = /503|429/.test(e.message) ? "مفتاحك سليم، ولكن خوادم النموذج عليها ضغط لحظي — أعد المحاولة بعد ثوانٍ." : "تحقق من صحة Gemini API Key في القائمة الجانبية ثم أعد المحاولة.";
       }
     }
 
