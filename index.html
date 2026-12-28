@@ -1232,8 +1232,8 @@
         <div class="field">
           <label for="cfgGeminiModel">موديل التشخيص</label>
           <select id="cfgGeminiModel" class="input" style="direction:ltr;text-align:left;padding-inline:12px;">
-            <option value="gemini-3.8-flash">gemini-3.8-flash (قوي ومستقر — موصى به)</option>
-            <option value="gemini-3.6-flash">gemini-3.6-flash (متوازن ومجاني)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (سريع ومستقر ومجاني — موصى به)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (قوي)</option>
             <option value="gemini-4-neon">gemini-4-neon (Gemini 4 سريع)</option>
             <option value="gemini-4-carbon">gemini-4-carbon (Gemini 4 الأقوى)</option>
           </select>
@@ -1328,7 +1328,7 @@
     <div class="sheet-body" id="aiSheetBody">
       <div class="card tint-ai" id="aiLoadingCard" style="text-align:center;padding:28px;">
         <svg class="solar spin" style="width:32px;height:32px;color:var(--ai);margin-bottom:10px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
-        <div style="font-weight:700;">جاري قراءة سجل Gradle وتحليل السبب...</div>
+        <div id="aiLoadingText" style="font-weight:700;">جاري قراءة سجل Gradle...</div>
       </div>
 
       <div class="hidden" id="aiResultWrap" style="display:flex;flex-direction:column;gap:14px;">
@@ -2023,10 +2023,20 @@
       }).join("");
     }
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(t);
+      }
+    }
+
     async function fetchRunLogText(runId) {
       // 1. Try CORS-free exact Gradle error log saved by Hazma v4.2 workflow
       try {
-        const cRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/contents/logs/run-${runId}.txt`, { headers: ghHeaders() });
+        const cRes = await fetchWithTimeout(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/contents/logs/run-${runId}.txt`, { headers: ghHeaders() }, 6000);
         if (cRes.ok) {
           const cData = await cRes.json();
           if (cData && cData.content) {
@@ -2038,14 +2048,14 @@
         }
       } catch (_) {}
 
-      const jobsRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${runId}/jobs`, { headers: ghHeaders() });
+      const jobsRes = await fetchWithTimeout(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${runId}/jobs`, { headers: ghHeaders() }, 6000);
       const jobsData = await jobsRes.json();
       const job = (jobsData.jobs || [])[0];
       if (!job) return "لم يتم العثور على تفاصيل الوظيفة.";
 
       let logText = "";
       try {
-        const logRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/jobs/${job.id}/logs`, { headers: ghHeaders() });
+        const logRes = await fetchWithTimeout(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/jobs/${job.id}/logs`, { headers: ghHeaders() }, 5000);
         if (logRes.ok) logText = await logRes.text();
       } catch (_) {}
 
@@ -2102,47 +2112,56 @@
       openLayer("aiSheet");
 
       try {
+        $("aiLoadingText").textContent = "1/2 جاري جلب سجل خطأ Gradle...";
         const fullLog = await fetchRunLogText(runId);
         const lines = fullLog.split("\n");
-        const errorLines = lines.filter((l) => /error:|FAILURE:|What went wrong|Execution failed|::error::|Caused by:|cannot find symbol|Unresolved reference|AAPT|Duplicate|Exception/i.test(l)).slice(-45);
-        const tail = lines.slice(-110).join("\n");
-        const snippet = `=== KEY ERROR LINES ===\n${errorLines.join("\n")}\n\n=== LOG TAIL ===\n${tail}`.slice(0, 11000);
+        const errorLines = lines.filter((l) => /error:|FAILURE:|What went wrong|Execution failed|::error::|Caused by:|cannot find symbol|Unresolved reference|AAPT|Duplicate|Exception/i.test(l)).slice(-28);
+        const tail = lines.slice(-55).join("\n");
+        const snippet = `=== ERRORS ===\n${errorLines.join("\n")}\n\n=== TAIL ===\n${tail}`.slice(0, 3800);
 
-        const appInfoText = appCtx ? `App: ${appCtx.appName} (${appCtx.appId}), Version: ${appCtx.versionName}` : "Android Gradle Project";
-        const systemPrompt = `أنت مهندس أندرويد و Gradle خبير. سأعطيك سجل خطأ من بناء تطبيق أندرويد على GitHub Actions (${appInfoText}).
-أجب بصيغة JSON صالحة فقط بدون أي نص خارج JSON وبالمفتاحين التاليين بالضبط:
+        const appInfoText = appCtx ? `${appCtx.appName} (${appCtx.appId}) v${appCtx.versionName}` : "Android Gradle Project";
+        const systemPrompt = `أنت مهندس أندرويد و Gradle خبير. حلّل سجل الخطأ التالي (${appInfoText}) بسرعة ودقة.
+أجب بـ JSON فقط وبالمفتاحين:
 {
-  "explanation_ar": "شرح تعليمي واضح ومختصر بالعربية للمطور لزيادة خبرته: 1) ما هو العطل بالضبط، 2) اسم الملف والسطر المسبب للخطأ إن وجد، 3) لماذا يحدث هذا الخطأ في أندرويد/Gradle وكيف يتجنبه مستقبلاً.",
-  "gemini_pro_prompt": "برومبت عربي احترافي جاهز للنسخ واللصق وإرساله مباشرة إلى Gemini Pro لإصلاح هذا الخطأ في مشروع الأندرويد، يتضمن: السياق الدقيق للخطأ، مقتطف رسالة الخطأ الحقيقية، الملف والسطر، والمطلوب إصلاحه بدقة دون كسر باقي المشروع."
+  "explanation_ar": "شرح مختصر وتعليمي بالعربية: 1) العطل والملف والسطر، 2) لماذا حدث وكيف تتجنبه.",
+  "gemini_pro_prompt": "برومبت عربي مباشر وجاهز لإرساله إلى Gemini Pro لإصلاح الخطأ بدقة مع ذكر الملف والسطر ورسالة الخطأ."
 }`;
 
-        // Smart Auto-Fallback Chain on 503 (High Demand) / 429 (Quota) / 404
-        const preferred = state.cfg.geminiModel || "gemini-3.8-flash";
-        const fallbackChain = [...new Set([preferred, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-neon", "gemini-3.5-flash-lite"])];
+        // Fast Auto-Fallback Chain with strict 12s timeout per model
+        const preferred = state.cfg.geminiModel || "gemini-3.6-flash";
+        const fallbackChain = [...new Set([preferred, "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-neon"])];
         let data = null;
         let usedModel = preferred;
         let lastErr = "";
 
         for (const modelId of fallbackChain) {
+          $("aiLoadingText").textContent = `2/2 جاري التحليل السريع عبر ${modelId}...`;
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(state.cfg.geminiKey)}`;
-          const resp = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${snippet}` }] }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
-            })
-          });
-          if (resp.ok) {
-            data = await resp.json();
-            usedModel = modelId;
-            break;
-          }
-          const errBody = await resp.text();
-          lastErr = `Gemini API (${resp.status} — ${modelId}): ${errBody.slice(0, 160)}`;
-          // Stop immediately on invalid API key (400/401/403), otherwise try next fallback model on 503/429/404
-          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
-            throw new Error(lastErr);
+          try {
+            const resp = await fetchWithTimeout(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${snippet}` }] }],
+                generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1024 }
+              })
+            }, 12000);
+            if (resp.ok) {
+              data = await resp.json();
+              usedModel = modelId;
+              break;
+            }
+            const errBody = await resp.text();
+            lastErr = `Gemini API (${resp.status} — ${modelId}): ${errBody.slice(0, 140)}`;
+            if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+              throw new Error(lastErr);
+            }
+          } catch (fetchErr) {
+            if (fetchErr.name === "AbortError") {
+              lastErr = `انتهت مهلة ${modelId} (12 ثانية) — جاري تجربة البديل...`;
+              continue;
+            }
+            throw fetchErr;
           }
         }
         if (!data) throw new Error(lastErr || "جميع النماذج مشغولة مؤقتاً — حاول بعد ثوانٍ.");
