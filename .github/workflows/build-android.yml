@@ -319,14 +319,16 @@ jobs:
             LINT_EXCLUDES="-x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease"
           fi
 
+          set -o pipefail
+          LOG_FILE="/tmp/android_work/gradle.log"
           if [ "$BUILD_TYPE" = "debug_apk" ]; then
-            $GRADLE_CMD assembleDebug --no-daemon --stacktrace
+            $GRADLE_CMD assembleDebug --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
             OUT_FILE=$(find . -path "*/build/outputs/apk/debug/*.apk" -type f | head -n 1)
           elif [ "$BUILD_TYPE" = "release_aab" ]; then
-            $GRADLE_CMD bundleRelease $LINT_EXCLUDES --no-daemon --stacktrace
+            $GRADLE_CMD bundleRelease $LINT_EXCLUDES --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
             OUT_FILE=$(find . -path "*/build/outputs/bundle/release/*.aab" -type f | head -n 1)
           else
-            $GRADLE_CMD assembleRelease $LINT_EXCLUDES --no-daemon --stacktrace
+            $GRADLE_CMD assembleRelease $LINT_EXCLUDES --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
             OUT_FILE=$(find . -path "*/build/outputs/apk/release/*.apk" -type f | sort | head -n 1)
           fi
 
@@ -453,6 +455,14 @@ jobs:
           fi
           if [ -n "${NEW_KEYSTORE_PATH:-}" ] && [ -f "${NEW_KEYSTORE_PATH}" ]; then
             git add "${NEW_KEYSTORE_PATH}"
+            CHANGED=1
+          fi
+          if [ -f "/tmp/android_work/gradle.log" ] && [ -z "${FINAL_ARTIFACT:-}" ]; then
+            mkdir -p logs
+            tail -n 220 /tmp/android_work/gradle.log > "logs/run-${GITHUB_RUN_ID}.txt"
+            # Keep only the 6 most recent failure logs so the repo stays lightweight
+            ls -1t logs/run-*.txt 2>/dev/null | tail -n +7 | xargs -r git rm -f --ignore-unmatch >/dev/null 2>&1 || true
+            git add "logs/run-${GITHUB_RUN_ID}.txt"
             CHANGED=1
           fi
 
