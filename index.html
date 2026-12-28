@@ -1232,9 +1232,10 @@
         <div class="field">
           <label for="cfgGeminiModel">موديل التشخيص</label>
           <select id="cfgGeminiModel" class="input" style="direction:ltr;text-align:left;padding-inline:12px;">
-            <option value="gemini-2.5-flash">gemini-2.5-flash (سريع ومجاني)</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro (تحليل أعمق)</option>
-            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (قوي ومستقر — موصى به)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (متوازن ومجاني)</option>
+            <option value="gemini-4-neon">gemini-4-neon (Gemini 4 سريع)</option>
+            <option value="gemini-4-carbon">gemini-4-carbon (Gemini 4 الأقوى)</option>
           </select>
         </div>
         <div class="switch-row">
@@ -1394,7 +1395,7 @@
         repo: "apk-cloud-builder",
         branch: "main",
         geminiKey: "",
-        geminiModel: "gemini-2.5-flash",
+        geminiModel: "gemini-3.8-flash",
         autoAi: true
       },
       zipFile: null,
@@ -1513,7 +1514,11 @@
       $("cfgRepo").value = state.cfg.repo;
       $("cfgBranch").value = state.cfg.branch || "main";
       $("cfgGeminiKey").value = state.cfg.geminiKey || "";
-      $("cfgGeminiModel").value = state.cfg.geminiModel || "gemini-2.5-flash";
+      if (!state.cfg.geminiModel || /^gemini-2\./i.test(state.cfg.geminiModel)) {
+        state.cfg.geminiModel = "gemini-3.8-flash";
+        localStorage.setItem(CFG_KEY, JSON.stringify(state.cfg));
+      }
+      $("cfgGeminiModel").value = state.cfg.geminiModel;
       $("swAutoAi").classList.toggle("on", state.cfg.autoAi !== false);
       updateRepoLinks();
       updateHeroStats();
@@ -2019,6 +2024,20 @@
     }
 
     async function fetchRunLogText(runId) {
+      // 1. Try CORS-free exact Gradle error log saved by Hazma v4.2 workflow
+      try {
+        const cRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/contents/logs/run-${runId}.txt`, { headers: ghHeaders() });
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          if (cData && cData.content) {
+            const bin = atob(cData.content.replace(/\s+/g, ""));
+            const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+            const decoded = new TextDecoder("utf-8").decode(bytes);
+            if (decoded && decoded.length > 20) return decoded;
+          }
+        }
+      } catch (_) {}
+
       const jobsRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${runId}/jobs`, { headers: ghHeaders() });
       const jobsData = await jobsRes.json();
       const job = (jobsData.jobs || [])[0];
@@ -2097,7 +2116,7 @@
   "gemini_pro_prompt": "برومبت عربي احترافي جاهز للنسخ واللصق وإرساله مباشرة إلى Gemini Pro لإصلاح هذا الخطأ في مشروع الأندرويد، يتضمن: السياق الدقيق للخطأ، مقتطف رسالة الخطأ الحقيقية، الملف والسطر، والمطلوب إصلاحه بدقة دون كسر باقي المشروع."
 }`;
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.cfg.geminiModel || "gemini-2.5-flash")}:generateContent?key=${encodeURIComponent(state.cfg.geminiKey)}`;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.cfg.geminiModel || "gemini-3.8-flash")}:generateContent?key=${encodeURIComponent(state.cfg.geminiKey)}`;
         const resp = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
