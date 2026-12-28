@@ -1,4 +1,4 @@
-const CACHE_NAME = "hazma-v4-shell-1";
+const CACHE_NAME = "hazma-v4-shell-2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -27,7 +27,6 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache GitHub API or Gemini API calls
   if (
     url.hostname === "api.github.com" ||
     url.hostname === "generativelanguage.googleapis.com" ||
@@ -36,11 +35,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-First for Thmanyah font CDN & app shell assets
-  if (
-    url.origin === self.location.origin ||
-    url.hostname === "cdn.jsdelivr.net"
-  ) {
+  // Network-First for index.html so UI updates appear immediately
+  if (url.origin === self.location.origin && (url.pathname.endsWith("/") || url.pathname.endsWith("/index.html"))) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Cache-First for Thmanyah font CDN & static icons/manifest
+  if (url.origin === self.location.origin || url.hostname === "cdn.jsdelivr.net") {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

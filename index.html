@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F4F6FA" id="metaThemeColor" />
+  <meta name="theme-color" content="#EFF3FA" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>حزمة — Hazma v4</title>
@@ -14,32 +14,44 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@dawod/thmanyah-font-web/sans.css" />
   <style>
     :root {
-      --bg: #F4F6FA;
+      --bg: #EFF3FA;
       --surface: #FFFFFF;
-      --surface-soft: #EEF2F8;
-      --surface-elev: #FFFFFF;
-      --text: #111827;
-      --text-secondary: #5B6577;
-      --text-muted: #8A94A6;
+      --surface-soft: #E9EFF8;
+      --surface-tint-blue: #EDF4FF;
+      --surface-tint-ai: #F1F0FF;
+      --surface-tint-mint: #EAFBF3;
+      --surface-tint-amber: #FFF7E6;
+      --surface-tint-teal: #EAF9F7;
+
+      --text: #0F172A;
+      --text-secondary: #4B5568;
+      --text-muted: #7C879B;
+
       --primary: #2563EB;
-      --primary-dark: #1D4ED8;
-      --primary-soft: rgba(37, 99, 235, 0.10);
+      --primary-soft: rgba(37, 99, 235, 0.13);
+      --teal: #0D9488;
+      --teal-soft: rgba(13, 148, 136, 0.13);
       --success: #059669;
-      --success-soft: rgba(5, 150, 105, 0.11);
-      --danger: #DC2626;
-      --danger-soft: rgba(220, 38, 38, 0.10);
+      --success-soft: rgba(5, 150, 105, 0.13);
+      --danger: #E11D48;
+      --danger-soft: rgba(225, 29, 72, 0.12);
       --warning: #D97706;
-      --warning-soft: rgba(217, 119, 6, 0.12);
-      --ai: #4F46E5;
-      --ai-soft: rgba(79, 70, 229, 0.10);
+      --warning-soft: rgba(217, 119, 6, 0.13);
+      --ai: #6366F1;
+      --ai-soft: rgba(99, 102, 241, 0.14);
+
+      --hero-grad: linear-gradient(135deg, #1E3A8A 0%, #2563EB 52%, #0D9488 100%);
+      --ai-grad: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+      --success-grad: linear-gradient(135deg, #059669 0%, #0D9488 100%);
 
       /* Borderless Soft Shadow System */
-      --shadow-xs: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
-      --shadow-sm: 0 6px 20px rgba(15, 23, 42, 0.055), 0 2px 6px rgba(15, 23, 42, 0.03);
-      --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.08), 0 3px 10px rgba(15, 23, 42, 0.04);
-      --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.14), 0 6px 18px rgba(15, 23, 42, 0.06);
-      --shadow-inset: inset 0 2px 6px rgba(15, 23, 42, 0.045);
-      --shadow-primary: 0 10px 24px rgba(37, 99, 235, 0.28);
+      --shadow-xs: 0 2px 10px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-sm: 0 8px 24px rgba(15, 23, 42, 0.065), 0 2px 6px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 14px 36px rgba(15, 23, 42, 0.095), 0 4px 12px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 22px 54px rgba(15, 23, 42, 0.16), 0 6px 18px rgba(15, 23, 42, 0.06);
+      --shadow-inset: inset 0 2px 6px rgba(15, 23, 42, 0.05);
+      --shadow-primary: 0 12px 26px rgba(37, 99, 235, 0.30);
+      --shadow-ai: 0 10px 24px rgba(99, 102, 241, 0.30);
 
       --radius-sm: 14px;
       --radius-md: 20px;
@@ -53,31 +65,39 @@
     }
 
     [data-theme="dark"] {
-      --bg: #0D1117;
-      --surface: #161C26;
-      --surface-soft: #1E2634;
-      --surface-elev: #1B2230;
-      --text: #F1F5F9;
-      --text-secondary: #A1AEBE;
-      --text-muted: #707E92;
-      --primary: #3B82F6;
-      --primary-dark: #2563EB;
-      --primary-soft: rgba(59, 130, 246, 0.16);
-      --success: #10B981;
-      --success-soft: rgba(16, 185, 129, 0.16);
-      --danger: #F87171;
-      --danger-soft: rgba(248, 113, 113, 0.16);
-      --warning: #FBBF24;
-      --warning-soft: rgba(251, 191, 36, 0.15);
-      --ai: #818CF8;
-      --ai-soft: rgba(129, 140, 248, 0.16);
+      --bg: #0B1018;
+      --surface: #151C28;
+      --surface-soft: #1D2636;
+      --surface-tint-blue: #162238;
+      --surface-tint-ai: #1C1C36;
+      --surface-tint-mint: #122923;
+      --surface-tint-amber: #2A2114;
+      --surface-tint-teal: #12282B;
 
-      --shadow-xs: 0 2px 10px rgba(0, 0, 0, 0.28);
-      --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.36);
-      --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.45);
-      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.62);
-      --shadow-inset: inset 0 2px 8px rgba(0, 0, 0, 0.35);
-      --shadow-primary: 0 10px 26px rgba(59, 130, 246, 0.34);
+      --text: #F1F5F9;
+      --text-secondary: #A6B3C6;
+      --text-muted: #748399;
+
+      --primary: #3B82F6;
+      --primary-soft: rgba(59, 130, 246, 0.18);
+      --teal: #14B8A6;
+      --teal-soft: rgba(20, 184, 166, 0.18);
+      --success: #10B981;
+      --success-soft: rgba(16, 185, 129, 0.18);
+      --danger: #FB7185;
+      --danger-soft: rgba(251, 113, 133, 0.18);
+      --warning: #FBBF24;
+      --warning-soft: rgba(251, 191, 36, 0.18);
+      --ai: #818CF8;
+      --ai-soft: rgba(129, 140, 248, 0.20);
+
+      --shadow-xs: 0 2px 10px rgba(0, 0, 0, 0.30);
+      --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.40);
+      --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.50);
+      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.65);
+      --shadow-inset: inset 0 2px 8px rgba(0, 0, 0, 0.38);
+      --shadow-primary: 0 10px 26px rgba(59, 130, 246, 0.36);
+      --shadow-ai: 0 10px 26px rgba(129, 140, 248, 0.32);
     }
 
     *, *::before, *::after {
@@ -87,12 +107,20 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    html, body {
+    html {
       margin: 0;
       padding: 0;
       width: 100%;
-      max-width: 100vw;
-      overflow-x: hidden;
+      overflow-x: clip;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      overflow-x: clip;
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
@@ -102,9 +130,9 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    body.layer-locked {
+    /* Lock background scroll ONLY — never set touch-action:none on body (breaks inner drawer/sheet scroll!) */
+    html.layer-locked, body.layer-locked {
       overflow: hidden !important;
-      touch-action: none;
     }
 
     button, input, select, textarea {
@@ -114,14 +142,11 @@
       border: 0;
     }
 
-    button {
-      cursor: pointer;
-      user-select: none;
-    }
+    button { cursor: pointer; user-select: none; }
 
     svg.solar {
-      width: 22px;
-      height: 22px;
+      width: 21px;
+      height: 21px;
       flex-shrink: 0;
       display: inline-block;
       vertical-align: middle;
@@ -132,13 +157,14 @@
       min-height: 100dvh;
       max-width: 560px;
       margin: 0 auto;
-      padding-top: calc(var(--topbar-h) + env(safe-area-inset-top) + 8px);
-      padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+      padding-top: calc(var(--topbar-h) + env(safe-area-inset-top) + 10px);
+      padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 28px);
       padding-inline: 16px;
       position: relative;
+      touch-action: pan-y;
     }
 
-    /* Top Bar — Clean 3-item Mobile App Header */
+    /* Top Bar */
     .topbar {
       position: fixed;
       top: 0;
@@ -170,28 +196,19 @@
       align-items: center;
       justify-content: center;
       color: var(--text);
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      transition: transform 0.16s ease;
+      flex-shrink: 0;
     }
+    .icon-btn:active { transform: scale(0.93); }
 
-    .icon-btn:active {
-      transform: scale(0.94);
-    }
-
-    .topbar-center {
-      flex: 1;
-      min-width: 0;
-      text-align: center;
-    }
-
+    .topbar-center { flex: 1; min-width: 0; text-align: center; }
     .topbar-title {
       font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      font-weight: 800;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
     .topbar-sub {
       font-size: 11.5px;
       color: var(--text-muted);
@@ -210,17 +227,11 @@
       align-items: center;
       gap: 6px;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--text-secondary);
       flex-shrink: 0;
     }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--text-muted);
-    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
     .status-dot.ok { background: var(--success); box-shadow: 0 0 0 4px var(--success-soft); }
     .status-dot.warn { background: var(--warning); box-shadow: 0 0 0 4px var(--warning-soft); }
 
@@ -231,13 +242,49 @@
       gap: 16px;
       animation: fadeSlide 0.22s ease;
     }
-    .view.active {
-      display: flex;
-    }
+    .view.active { display: flex; }
     @keyframes fadeSlide {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* Vibrant Hero Banner Card */
+    .hero-card {
+      background: var(--hero-grad);
+      color: #FFFFFF;
+      border-radius: var(--radius-lg);
+      padding: 20px 18px 18px;
+      box-shadow: var(--shadow-primary);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .hero-title { font-size: 18px; font-weight: 800; line-height: 1.3; }
+    .hero-sub { font-size: 12.5px; opacity: 0.88; margin-top: 3px; }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .hero-stat {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 15px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+
+    .hero-stat-num { font-size: 16px; font-weight: 800; line-height: 1.2; }
+    .hero-stat-lbl { font-size: 11px; opacity: 0.9; margin-top: 2px; }
 
     /* Shadow Cards — ZERO Borders */
     .card {
@@ -248,6 +295,11 @@
       min-width: 0;
       max-width: 100%;
     }
+
+    .card.tint-blue { background: linear-gradient(155deg, var(--surface) 40%, var(--surface-tint-blue) 100%); }
+    .card.tint-ai { background: linear-gradient(155deg, var(--surface) 40%, var(--surface-tint-ai) 100%); }
+    .card.tint-mint { background: linear-gradient(155deg, var(--surface) 40%, var(--surface-tint-mint) 100%); }
+    .card.tint-amber { background: linear-gradient(155deg, var(--surface) 40%, var(--surface-tint-amber) 100%); }
 
     .card-soft {
       background: var(--surface-soft);
@@ -262,61 +314,63 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 13px;
     }
 
     .section-title {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       font-size: 15.5px;
-      font-weight: 700;
+      font-weight: 800;
     }
 
-    .section-title svg { color: var(--primary); }
+    .icon-tile {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-tile svg { width: 19px; height: 19px; }
+    .icon-tile.blue { background: var(--primary-soft); color: var(--primary); }
+    .icon-tile.ai { background: var(--ai-soft); color: var(--ai); }
+    .icon-tile.mint { background: var(--success-soft); color: var(--success); }
+    .icon-tile.teal { background: var(--teal-soft); color: var(--teal); }
+    .icon-tile.amber { background: var(--warning-soft); color: var(--warning); }
+    .icon-tile.danger { background: var(--danger-soft); color: var(--danger); }
 
     /* Dropzone */
     .dropzone {
-      background: var(--surface);
+      background: linear-gradient(155deg, var(--surface) 25%, var(--surface-tint-blue) 100%);
       border-radius: var(--radius-lg);
-      padding: 26px 18px;
+      padding: 24px 18px;
       text-align: center;
       box-shadow: var(--shadow-sm);
       cursor: pointer;
       transition: transform 0.18s ease, box-shadow 0.18s ease;
-      position: relative;
     }
-
     .dropzone:active, .dropzone.dragover {
       transform: scale(0.985);
       box-shadow: var(--shadow-md);
     }
-
     .dropzone-icon {
-      width: 60px;
-      height: 60px;
+      width: 58px;
+      height: 58px;
       margin: 0 auto 12px;
-      border-radius: 20px;
-      background: var(--primary-soft);
-      color: var(--primary);
+      border-radius: 19px;
+      background: var(--hero-grad);
+      color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: var(--shadow-primary);
     }
-
-    .dropzone-icon svg { width: 30px; height: 30px; }
-
-    .dropzone h3 {
-      margin: 0 0 4px;
-      font-size: 16px;
-      font-weight: 700;
-    }
-
-    .dropzone p {
-      margin: 0;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
+    .dropzone-icon svg { width: 28px; height: 28px; }
+    .dropzone h3 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+    .dropzone p { margin: 0; font-size: 13px; color: var(--text-secondary); }
 
     /* Detected App Card */
     .detected-grid {
@@ -325,20 +379,14 @@
       gap: 10px;
       margin-top: 12px;
     }
-
     .meta-tile {
-      background: var(--surface-soft);
+      background: var(--surface);
       border-radius: var(--radius-sm);
       padding: 10px 12px;
+      box-shadow: var(--shadow-xs);
       min-width: 0;
     }
-
-    .meta-label {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-bottom: 2px;
-    }
-
+    .meta-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
     .meta-value {
       font-size: 13.5px;
       font-weight: 700;
@@ -349,9 +397,7 @@
       text-align: right;
     }
 
-    .meta-value.rtl { direction: rtl; }
-
-    /* Badges & Pills */
+    /* Badges */
     .badge {
       display: inline-flex;
       align-items: center;
@@ -362,24 +408,24 @@
       font-weight: 600;
       max-width: 100%;
     }
-    .badge svg { width: 15px; height: 15px; }
+    .badge svg { width: 15px; height: 15px; flex-shrink: 0; }
     .badge.ok { background: var(--success-soft); color: var(--success); }
     .badge.err { background: var(--danger-soft); color: var(--danger); }
     .badge.warn { background: var(--warning-soft); color: var(--warning); }
     .badge.info { background: var(--primary-soft); color: var(--primary); }
+    .badge.teal { background: var(--teal-soft); color: var(--teal); }
     .badge.ai { background: var(--ai-soft); color: var(--ai); }
 
-    /* Segmented Controls (Shadow-based) */
+    /* Segmented Controls */
     .seg-group {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 6px;
       background: var(--surface-soft);
       padding: 5px;
       border-radius: 16px;
       box-shadow: var(--shadow-inset);
     }
-
     .seg-btn {
       height: 40px;
       border-radius: 12px;
@@ -388,27 +434,16 @@
       color: var(--text-secondary);
       transition: all 0.18s ease;
     }
-
     .seg-btn.active {
-      background: var(--surface);
-      color: var(--primary);
-      box-shadow: var(--shadow-xs);
+      background: var(--primary);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
     }
 
     /* Inputs */
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 12px;
-    }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .field:last-child { margin-bottom: 0; }
-
-    .field label {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
+    .field label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
 
     .input {
       width: 100%;
@@ -421,12 +456,10 @@
       color: var(--text);
       transition: box-shadow 0.18s ease, background 0.18s ease;
     }
-
     .input:focus {
       background: var(--surface);
       box-shadow: 0 0 0 3px var(--primary-soft), var(--shadow-xs);
     }
-
     .input.ltr {
       direction: ltr;
       text-align: left;
@@ -445,39 +478,34 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.15s ease, opacity 0.15s ease;
       text-decoration: none;
     }
-
     .btn:active { transform: scale(0.97); }
     .btn:disabled { opacity: 0.55; pointer-events: none; }
 
     .btn-primary {
       width: 100%;
       height: 54px;
-      background: var(--primary);
+      background: var(--hero-grad);
       color: #FFFFFF;
       box-shadow: var(--shadow-primary);
     }
-
     .btn-success {
-      background: var(--success);
+      background: var(--success-grad);
       color: #FFFFFF;
-      box-shadow: 0 8px 20px rgba(5, 150, 105, 0.25);
+      box-shadow: 0 8px 20px rgba(5, 150, 105, 0.28);
     }
-
     .btn-ai {
-      background: var(--ai);
+      background: var(--ai-grad);
       color: #FFFFFF;
-      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.26);
+      box-shadow: var(--shadow-ai);
     }
-
     .btn-soft {
       background: var(--surface-soft);
       color: var(--text);
       box-shadow: var(--shadow-xs);
     }
-
     .btn-sm {
       height: 40px;
       padding: 0 14px;
@@ -485,14 +513,9 @@
       font-size: 13px;
       font-weight: 600;
     }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    /* Live Progress Steps */
+    /* Live Progress */
     .progress-track {
       height: 8px;
       width: 100%;
@@ -501,24 +524,22 @@
       overflow: hidden;
       margin: 12px 0;
     }
-
     .progress-fill {
       height: 100%;
       width: 0%;
       border-radius: var(--radius-pill);
-      background: var(--primary);
+      background: var(--hero-grad);
       transition: width 0.35s ease;
     }
-
     .mini-log {
-      background: var(--surface-soft);
+      background: #0F172A;
+      color: #CBD5E1;
       border-radius: var(--radius-sm);
       padding: 12px;
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.6;
-      color: var(--text-secondary);
-      max-height: 160px;
+      max-height: 155px;
       overflow-y: auto;
       overflow-x: hidden;
       word-break: break-word;
@@ -527,12 +548,8 @@
       text-align: left;
     }
 
-    /* Run & Release List Items */
-    .item-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+    /* Runs & Releases */
+    .item-list { display: flex; flex-direction: column; gap: 13px; }
 
     .run-card {
       background: var(--surface);
@@ -544,39 +561,28 @@
       gap: 11px;
       min-width: 0;
       max-width: 100%;
-    }
-
-    .run-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .run-info {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .run-title {
-      font-size: 15px;
-      font-weight: 700;
-      white-space: nowrap;
+      position: relative;
       overflow: hidden;
-      text-overflow: ellipsis;
     }
-
-    .run-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .run-card::before {
+      content: "";
+      position: absolute;
+      top: 14px;
+      bottom: 14px;
+      right: 0;
+      width: 4px;
+      border-radius: 4px 0 0 4px;
+      background: var(--primary);
     }
+    .run-card.ok::before { background: var(--success); }
+    .run-card.err::before { background: var(--danger); }
+    .run-card.warn::before { background: var(--warning); }
 
-    /* App Group in Releases */
+    .run-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+    .run-info { min-width: 0; flex: 1; }
+    .run-title { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .run-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     .app-group {
       background: var(--surface);
       border-radius: var(--radius-lg);
@@ -586,28 +592,20 @@
       flex-direction: column;
       gap: 12px;
     }
-
-    .app-group-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
+    .app-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .app-avatar {
-      width: 44px;
-      height: 44px;
+      width: 46px;
+      height: 46px;
       border-radius: 15px;
-      background: var(--primary-soft);
-      color: var(--primary);
+      color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 800;
-      font-size: 17px;
+      font-size: 18px;
       flex-shrink: 0;
+      box-shadow: var(--shadow-xs);
     }
-
     .ver-item {
       background: var(--surface-soft);
       border-radius: var(--radius-sm);
@@ -617,7 +615,6 @@
       gap: 9px;
       min-width: 0;
     }
-
     .ver-filename {
       font-family: var(--font-mono);
       font-size: 12.5px;
@@ -644,7 +641,6 @@
       padding: 6px;
       z-index: 30;
     }
-
     .nav-btn {
       border-radius: 18px;
       display: flex;
@@ -653,39 +649,36 @@
       justify-content: center;
       gap: 3px;
       font-size: 11.5px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-muted);
       transition: all 0.18s ease;
     }
-
     .nav-btn svg { width: 22px; height: 22px; }
-
     .nav-btn.active {
-      background: var(--primary-soft);
-      color: var(--primary);
+      background: var(--hero-grad);
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
     }
 
     /* Overlay Backdrop */
     .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(10, 15, 28, 0.48);
+      background: rgba(10, 15, 28, 0.50);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.22s ease;
       z-index: 50;
     }
-    .backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .backdrop.open { opacity: 1; pointer-events: auto; }
 
-    /* Side Drawer (RTL — slides from Right) */
+    /* Side Drawer */
     .drawer {
       position: fixed;
       top: 0;
       right: 0;
       bottom: 0;
+      height: 100dvh;
       width: min(88vw, 370px);
       background: var(--bg);
       box-shadow: var(--shadow-lg);
@@ -694,33 +687,40 @@
       z-index: 60;
       display: flex;
       flex-direction: column;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
+      overflow: hidden;
     }
-
-    .drawer.open {
-      transform: translateX(0);
-    }
+    .drawer.open { transform: translateX(0); }
 
     .drawer-head {
-      padding: 16px 18px;
+      padding: calc(16px + env(safe-area-inset-top)) 18px 18px;
+      background: var(--hero-grad);
+      color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      flex-shrink: 0;
+    }
+    .drawer-head .icon-btn {
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      box-shadow: none;
     }
 
     .drawer-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 4px 16px 24px;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 14px;
-      overscroll-behavior: contain;
     }
 
-    /* Bottom Sheet (for Logs & AI Diagnosis) */
+    /* Bottom Sheet */
     .sheet {
       position: fixed;
       left: 0;
@@ -737,13 +737,9 @@
       z-index: 65;
       display: flex;
       flex-direction: column;
-      padding-bottom: env(safe-area-inset-bottom);
       overflow: hidden;
     }
-
-    .sheet.open {
-      transform: translateY(0);
-    }
+    .sheet.open { transform: translateY(0); }
 
     .sheet-handle-wrap {
       padding: 12px 0 6px;
@@ -751,37 +747,26 @@
       justify-content: center;
       cursor: grab;
       touch-action: none;
+      flex-shrink: 0;
     }
-
-    .sheet-handle {
-      width: 44px;
-      height: 5px;
-      border-radius: var(--radius-pill);
-      background: var(--text-muted);
-      opacity: 0.35;
-    }
-
-    .sheet-head {
-      padding: 4px 18px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
+    .sheet-handle { width: 44px; height: 5px; border-radius: var(--radius-pill); background: var(--text-muted); opacity: 0.35; }
+    .sheet-head { padding: 4px 18px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
     .sheet-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 4px 16px 22px;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      padding: 4px 16px calc(24px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 14px;
       min-width: 0;
       max-width: 100%;
-      overscroll-behavior: contain;
     }
 
-    /* Strict Mobile-Safe Log Viewer (ZERO horizontal page overflow) */
+    /* Strict Mobile-Safe Log Viewer */
     .log-box {
       width: 100%;
       max-width: 100%;
@@ -797,18 +782,15 @@
       text-align: left;
       overflow-x: auto;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
       max-height: 54dvh;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       word-break: break-word;
       box-shadow: var(--shadow-inset);
     }
-
-    .log-box.nowrap {
-      white-space: pre;
-      overflow-wrap: normal;
-      word-break: normal;
-    }
+    .log-box.nowrap { white-space: pre; overflow-wrap: normal; word-break: normal; }
 
     .prompt-box {
       width: 100%;
@@ -823,17 +805,12 @@
       color: var(--text);
       max-height: 32dvh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
     }
 
     /* Toggle Switch */
-    .switch-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 6px 0;
-    }
-
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
     .switch {
       width: 48px;
       height: 28px;
@@ -844,7 +821,6 @@
       transition: background 0.2s ease;
       flex-shrink: 0;
     }
-
     .switch::after {
       content: "";
       position: absolute;
@@ -857,13 +833,8 @@
       box-shadow: var(--shadow-xs);
       transition: transform 0.2s ease;
     }
-
-    .switch.on {
-      background: var(--primary);
-    }
-    .switch.on::after {
-      transform: translateX(-20px);
-    }
+    .switch.on { background: var(--primary); }
+    .switch.on::after { transform: translateX(-20px); }
 
     /* Toast */
     .toast {
@@ -885,22 +856,10 @@
       max-width: calc(100vw - 32px);
       text-align: center;
     }
-    .toast.show {
-      opacity: 1;
-      transform: translate(-50%, 0);
-    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    .empty-state {
-      text-align: center;
-      padding: 36px 18px;
-      color: var(--text-muted);
-    }
-    .empty-state svg {
-      width: 44px;
-      height: 44px;
-      margin-bottom: 10px;
-      opacity: 0.65;
-    }
+    .empty-state { text-align: center; padding: 36px 18px; color: var(--text-muted); }
+    .empty-state svg { width: 44px; height: 44px; margin-bottom: 10px; opacity: 0.65; }
 
     .hidden { display: none !important; }
     .spin { animation: spin 1s linear infinite; }
@@ -913,8 +872,7 @@
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <button class="icon-btn" id="btnOpenDrawer" aria-label="القائمة والإعدادات">
-        <!-- Solar: Hamburger Menu Linear -->
-        <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M20 7H4"/><path d="M20 12H8"/><path d="M20 17H4"/>
         </svg>
       </button>
@@ -937,28 +895,53 @@
     <!-- ==================== TAB 1: BUILD ==================== -->
     <section class="view active" id="viewBuild">
 
+      <!-- Vibrant Hero Summary Card -->
+      <div class="hero-card">
+        <div class="hero-top">
+          <div>
+            <div class="hero-title">استوديو حزمة السحابي</div>
+            <div class="hero-sub">بناء Gradle تلقائي • توقيع دائم لكل عميل • تشخيص AI</div>
+          </div>
+          <img src="./icons/icon-192.png" alt="حزمة" style="width:46px;height:46px;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,0.22);" />
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-num" id="statReleases">—</div>
+            <div class="hero-stat-lbl">إصدار محفوظ</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-num" id="statKeys">—</div>
+            <div class="hero-stat-lbl">مفتاح دائم</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-num" id="statAi">AI</div>
+            <div class="hero-stat-lbl" id="statAiLbl">غير مفعّل</div>
+          </div>
+        </div>
+      </div>
+
       <!-- Upload ZIP Card -->
       <div class="dropzone" id="dropzone">
         <input type="file" id="zipInput" accept=".zip,application/zip" class="hidden" />
         <div class="dropzone-icon">
-          <!-- Solar: Cloud Upload Bold Duotone -->
-          <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 16V9m0 0-3 3m3-3 3 3"/>
             <path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.91A6 6 0 0 0 6.8 8.3 4 4 0 0 0 6.5 19Z"/>
           </svg>
         </div>
         <h3 id="dropTitle">اختر ملف مشروع أندرويد (ZIP)</h3>
-        <p id="dropSub">يدعم مشاريع Gradle (Java / Kotlin) مع اكتشاف تلقائي للتطبيق والتوقيع</p>
+        <p id="dropSub">اكتشاف تلقائي لاسم التطبيق والإصدار والتوقيع الدائم قبل الرفع</p>
       </div>
 
       <!-- Auto-Detected App Metadata Card -->
-      <div class="card hidden" id="detectedCard">
+      <div class="card tint-mint hidden" id="detectedCard">
         <div class="section-head">
           <div class="section-title">
-            <!-- Solar: Smartphone / Box Minimalistic -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/>
-            </svg>
+            <span class="icon-tile mint">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/>
+              </svg>
+            </span>
             <span id="detAppName">تم اكتشاف التطبيق</span>
           </div>
           <button class="btn btn-soft btn-sm" id="btnChangeZip">تغيير الملف</button>
@@ -988,13 +971,14 @@
       </div>
 
       <!-- Build Options Card -->
-      <div class="card">
+      <div class="card tint-blue">
         <div class="section-head">
           <div class="section-title">
-            <!-- Solar: Tuning / Sliders -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>
-            </svg>
+            <span class="icon-tile blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                <path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>
+              </svg>
+            </span>
             <span>خيارات البناء</span>
           </div>
         </div>
@@ -1017,10 +1001,9 @@
           </div>
         </div>
 
-        <!-- Custom Keystore Optional Toggle -->
         <div class="switch-row" style="margin-top: 10px;">
           <div>
-            <div style="font-size: 13.5px; font-weight: 600;">تجاوز التوقيع التلقائي بمفتاح مخصص</div>
+            <div style="font-size: 13.5px; font-weight: 700;">تجاوز التوقيع التلقائي بمفتاح مخصص</div>
             <div style="font-size: 11.5px; color: var(--text-muted);">الافتراضي يحفظ مفتاحاً دائماً مشفّراً لكل تطبيق تلقائياً</div>
           </div>
           <button type="button" class="switch" id="swCustomSign" aria-label="توقيع مخصص"></button>
@@ -1050,8 +1033,7 @@
 
       <!-- Primary Build CTA -->
       <button class="btn btn-primary" id="btnStartBuild" disabled>
-        <!-- Solar: Rocket / Bolt -->
-        <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>
         </svg>
         <span>بدء البناء السحابي</span>
@@ -1061,7 +1043,7 @@
       <div class="card hidden" id="liveBuildCard">
         <div class="section-head">
           <div class="section-title">
-            <svg class="solar spin" id="liveSpinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <svg class="solar spin" id="liveSpinner" style="color:var(--primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M12 3a9 9 0 1 0 9 9"/>
             </svg>
             <span id="liveBuildTitle">جاري تجهيز البناء...</span>
@@ -1074,8 +1056,7 @@
 
         <div class="btn-row hidden" id="liveDoneActions" style="margin-top: 12px;">
           <a class="btn btn-success" id="btnLiveDownload" style="flex: 1;" href="#" target="_blank" rel="noopener">
-            <!-- Solar: Download Minimalistic -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
             </svg>
             <span id="btnLiveDownloadText">تنزيل APK</span>
@@ -1085,8 +1066,7 @@
 
         <div class="btn-row hidden" id="liveFailActions" style="margin-top: 12px;">
           <button class="btn btn-ai" id="btnLiveAiDiagnose" style="flex: 1;">
-            <!-- Solar: CPU / Magic -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
             </svg>
             <span>تشخيص العطل + برومبت لـ Gemini Pro</span>
@@ -1101,10 +1081,11 @@
     <section class="view" id="viewRuns">
       <div class="section-head" style="margin-bottom: 0;">
         <div class="section-title">
-          <!-- Solar: History / Clock -->
-          <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
-          </svg>
+          <span class="icon-tile amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </span>
           <span>سجل التنفيذ</span>
         </div>
         <button class="btn btn-soft btn-sm" id="btnRefreshRuns">
@@ -1127,10 +1108,11 @@
     <section class="view" id="viewReleases">
       <div class="section-head" style="margin-bottom: 0;">
         <div class="section-title">
-          <!-- Solar: Layers / Archive -->
-          <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>
-          </svg>
+          <span class="icon-tile teal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>
+            </svg>
+          </span>
           <span>الإصدارات الدائمة</span>
         </div>
         <button class="btn btn-soft btn-sm" id="btnRefreshReleases">
@@ -1156,22 +1138,19 @@
   <!-- Floating Bottom Navigation -->
   <nav class="bottom-nav" id="bottomNav" aria-label="التنقل الرئيسي">
     <button class="nav-btn active" data-tab="build">
-      <!-- Solar: Box -->
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/>
       </svg>
       <span>البناء</span>
     </button>
     <button class="nav-btn" data-tab="runs">
-      <!-- Solar: History -->
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
       </svg>
       <span>السجل</span>
     </button>
     <button class="nav-btn" data-tab="releases">
-      <!-- Solar: Layers -->
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>
       </svg>
       <span>الإصدارات</span>
@@ -1181,14 +1160,14 @@
   <!-- Backdrop -->
   <div class="backdrop" id="backdrop"></div>
 
-  <!-- ==================== SIDE DRAWER (SETTINGS & MORE) ==================== -->
+  <!-- ==================== SIDE DRAWER ==================== -->
   <aside class="drawer" id="sideDrawer" aria-hidden="true">
     <div class="drawer-head">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <img src="./icons/icon-192.png" alt="حزمة" style="width:38px;height:38px;border-radius:12px;box-shadow:var(--shadow-xs);" />
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="./icons/icon-192.png" alt="حزمة" style="width:42px;height:42px;border-radius:13px;box-shadow:0 4px 12px rgba(0,0,0,0.2);" />
         <div>
-          <div style="font-size:16px;font-weight:800;">حزمة v4</div>
-          <div style="font-size:11.5px;color:var(--text-muted);">الإعدادات وإدارة المنصة</div>
+          <div style="font-size:17px;font-weight:800;">حزمة v4</div>
+          <div style="font-size:12px;opacity:0.88;">الإعدادات وإدارة المنصة</div>
         </div>
       </div>
       <button class="icon-btn" id="btnCloseDrawer" aria-label="إغلاق القائمة">
@@ -1200,13 +1179,14 @@
 
     <div class="drawer-body">
       <!-- GitHub Config -->
-      <div class="card">
+      <div class="card tint-blue">
         <div class="section-head">
           <div class="section-title">
-            <!-- Solar: Cloud / Server -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="7" rx="3"/><rect x="3" y="13" width="18" height="7" rx="3"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/>
-            </svg>
+            <span class="icon-tile blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="7" rx="3"/><rect x="3" y="13" width="18" height="7" rx="3"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/>
+              </svg>
+            </span>
             <span>اتصال GitHub</span>
           </div>
         </div>
@@ -1229,19 +1209,20 @@
           <input type="text" id="cfgBranch" class="input ltr" placeholder="main" />
         </div>
         <div class="btn-row">
-          <button class="btn btn-primary btn-sm" id="btnSaveCfg" style="flex:1;height:44px;">حفظ واختبار الاتصال</button>
+          <button class="btn btn-primary btn-sm" id="btnSaveCfg" style="flex:1;height:46px;">حفظ واختبار الاتصال</button>
         </div>
       </div>
 
       <!-- Gemini AI Config -->
-      <div class="card">
+      <div class="card tint-ai">
         <div class="section-head">
           <div class="section-title">
-            <!-- Solar: CPU -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
-            </svg>
-            <span>إعدادات الذكاء الاصطناعي (AI)</span>
+            <span class="icon-tile ai">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
+              </svg>
+            </span>
+            <span>الذكاء الاصطناعي (AI)</span>
           </div>
         </div>
         <div class="field">
@@ -1250,57 +1231,59 @@
         </div>
         <div class="field">
           <label for="cfgGeminiModel">موديل التشخيص</label>
-          <select id="cfgGeminiModel" class="input ltr">
-            <option value="gemini-2.5-flash">gemini-2.5-flash (سريع وموصى به)</option>
+          <select id="cfgGeminiModel" class="input" style="direction:ltr;text-align:left;padding-inline:12px;">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (سريع ومجاني)</option>
             <option value="gemini-2.5-pro">gemini-2.5-pro (تحليل أعمق)</option>
             <option value="gemini-2.0-flash">gemini-2.0-flash</option>
           </select>
         </div>
         <div class="switch-row">
-          <div style="font-size:13px;font-weight:600;">تشخيص تلقائي عند فشل البناء</div>
+          <div style="font-size:13px;font-weight:700;">تشخيص تلقائي عند فشل البناء</div>
           <button type="button" class="switch on" id="swAutoAi" aria-label="تشخيص تلقائي"></button>
         </div>
       </div>
 
       <!-- Persistent Per-App Keystores Overview -->
-      <div class="card">
+      <div class="card tint-mint">
         <div class="section-head">
           <div class="section-title">
-            <!-- Solar: Shield Keyhole -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3 4 6.5V12c0 5 3.4 8.4 8 9.5 4.6-1.1 8-4.5 8-9.5V6.5L12 3Z"/><circle cx="12" cy="11.5" r="1.5"/><path d="M12 13v2.5"/>
-            </svg>
+            <span class="icon-tile mint">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 4 6.5V12c0 5 3.4 8.4 8 9.5 4.6-1.1 8-4.5 8-9.5V6.5L12 3Z"/><circle cx="12" cy="11.5" r="1.5"/><path d="M12 13v2.5"/>
+              </svg>
+            </span>
             <span>مفاتيح التوقيع الدائمة</span>
           </div>
           <button class="btn btn-soft btn-sm" id="btnRefreshKeys">فحص</button>
         </div>
         <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">
-          لتفعيل التوقيع الدائم المعزول لكل تطبيق تلقائياً، أضف كلمة سر في GitHub Secrets باسم <code style="font-family:var(--font-mono);color:var(--primary);">KEYSTORE_MASTER_SECRET</code>.
+          كل تطبيق يُحفظ له مفتاح مشفّر خاص به عبر <code style="font-family:var(--font-mono);color:var(--success);font-weight:700;">KEYSTORE_MASTER_SECRET</code>.
         </div>
         <div id="keystoresList" style="display:flex;flex-wrap:wrap;gap:6px;">
-          <span class="badge info">اضغط فحص لعرض التطبيقات المحفوظة</span>
+          <span class="badge ok">اضغط فحص لعرض التطبيقات المحفوظة</span>
         </div>
       </div>
 
       <!-- App Preferences & PWA -->
-      <div class="card">
+      <div class="card tint-amber">
         <div class="section-head">
           <div class="section-title">
-            <!-- Solar: Settings -->
-            <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-            </svg>
+            <span class="icon-tile amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              </svg>
+            </span>
             <span>التطبيق و PWA</span>
           </div>
         </div>
 
         <div class="switch-row">
-          <div style="font-size:13.5px;font-weight:600;">الوضع الليلي</div>
+          <div style="font-size:13.5px;font-weight:700;">الوضع الليلي</div>
           <button type="button" class="switch" id="swDarkMode" aria-label="الوضع الليلي"></button>
         </div>
 
         <div class="btn-row" style="margin-top:10px;">
-          <button class="btn btn-soft btn-sm hidden" id="btnInstallPwa" style="flex:1;">تثبيت التطبيق (PWA)</button>
+          <button class="btn btn-primary btn-sm hidden" id="btnInstallPwa" style="flex:1;height:42px;">تثبيت التطبيق (PWA)</button>
           <a class="btn btn-soft btn-sm" id="linkGhSecrets" href="#" target="_blank" rel="noopener" style="flex:1;">GitHub Secrets</a>
           <a class="btn btn-soft btn-sm" id="linkGhActions" href="#" target="_blank" rel="noopener" style="flex:1;">Actions</a>
         </div>
@@ -1342,7 +1325,7 @@
       </button>
     </div>
     <div class="sheet-body" id="aiSheetBody">
-      <div class="card" id="aiLoadingCard" style="text-align:center;padding:28px;">
+      <div class="card tint-ai" id="aiLoadingCard" style="text-align:center;padding:28px;">
         <svg class="solar spin" style="width:32px;height:32px;color:var(--ai);margin-bottom:10px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
         <div style="font-weight:700;">جاري قراءة سجل Gradle وتحليل السبب...</div>
       </div>
@@ -1351,21 +1334,25 @@
         <div class="card">
           <div class="section-head">
             <div class="section-title">
-              <svg class="solar" style="color:var(--danger);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".7" fill="currentColor"/>
-              </svg>
+              <span class="icon-tile danger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".7" fill="currentColor"/>
+                </svg>
+              </span>
               <span>شرح العطل (لتتعلم منه)</span>
             </div>
           </div>
           <div id="aiExplainText" style="font-size:14px;line-height:1.75;white-space:pre-wrap;color:var(--text);"></div>
         </div>
 
-        <div class="card">
+        <div class="card tint-ai">
           <div class="section-head">
             <div class="section-title">
-              <svg class="solar" style="color:var(--ai);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8 7h8M8 12h8M8 17h5"/><rect x="4" y="3" width="16" height="18" rx="3"/>
-              </svg>
+              <span class="icon-tile ai">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 7h8M8 12h8M8 17h5"/><rect x="4" y="3" width="16" height="18" rx="3"/>
+                </svg>
+              </span>
               <span>برومبت الإصلاح الجاهز لـ Gemini Pro</span>
             </div>
           </div>
@@ -1390,6 +1377,14 @@
 
     const CFG_KEY = "hazma_v4_cfg";
     const THEME_KEY = "hazma_v4_theme";
+    const AVATAR_GRADS = [
+      "linear-gradient(135deg,#2563EB,#4F46E5)",
+      "linear-gradient(135deg,#059669,#0D9488)",
+      "linear-gradient(135deg,#7C3AED,#EC4899)",
+      "linear-gradient(135deg,#D97706,#EA580C)",
+      "linear-gradient(135deg,#0284C7,#0D9488)",
+      "linear-gradient(135deg,#E11D48,#F97316)"
+    ];
 
     const state = {
       tab: "build",
@@ -1403,14 +1398,14 @@
         autoAi: true
       },
       zipFile: null,
-      detected: null, // { appId, appName, appSlug, versionName, versionCode }
+      detected: null,
       buildType: "release_apk",
       jdkVersion: "auto",
       customSigning: false,
       releases: [],
       runs: [],
       keystores: new Set(),
-      activeLayer: null, // 'drawer' | 'logSheet' | 'aiSheet'
+      activeLayer: null,
       rawLogText: "",
       logWrap: true,
       logErrorsOnly: false,
@@ -1423,7 +1418,6 @@
 
     const $ = (id) => document.getElementById(id);
 
-    // ==================== TOAST ====================
     let toastTimer = null;
     function toast(msg) {
       const el = $("toast");
@@ -1433,19 +1427,18 @@
       toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
-    // ==================== THEME ====================
     function applyTheme(mode) {
       document.documentElement.setAttribute("data-theme", mode);
-      $("metaThemeColor").setAttribute("content", mode === "dark" ? "#0D1117" : "#F4F6FA");
+      $("metaThemeColor").setAttribute("content", mode === "dark" ? "#0B1018" : "#EFF3FA");
       $("swDarkMode").classList.toggle("on", mode === "dark");
       localStorage.setItem(THEME_KEY, mode);
     }
 
-    // ==================== LAYER LOCKING & HISTORY BACK ====================
     function setBackgroundInert(locked) {
       $("appShell").inert = locked;
       $("topbar").inert = locked;
       $("bottomNav").inert = locked;
+      document.documentElement.classList.toggle("layer-locked", locked);
       document.body.classList.toggle("layer-locked", locked);
     }
 
@@ -1477,40 +1470,44 @@
     }
 
     window.addEventListener("popstate", () => {
-      if (state.activeLayer) {
-        closeAllLayers(true);
-      } else if (state.tab !== "build") {
-        switchTab("build", true);
-      }
+      if (state.activeLayer) closeAllLayers(true);
+      else if (state.tab !== "build") switchTab("build", true);
     });
 
-    // Swipe down to close Bottom Sheets
     document.querySelectorAll(".sheet-handle-wrap").forEach((wrap) => {
       let startY = 0;
       wrap.addEventListener("touchstart", (e) => { startY = e.touches[0].clientY; }, { passive: true });
       wrap.addEventListener("touchend", (e) => {
-        const dy = e.changedTouches[0].clientY - startY;
-        if (dy > 45) closeAllLayers();
+        if (e.changedTouches[0].clientY - startY > 45) closeAllLayers();
       }, { passive: true });
     });
 
-    // ==================== CONFIG LOAD / SAVE ====================
+    function updateHeroStats() {
+      $("statReleases").textContent = state.releases.length ? String(state.releases.length) : "0";
+      $("statKeys").textContent = String(state.keystores.size);
+      $("statAiLbl").textContent = state.cfg.geminiKey ? "جاهز ✓" : "غير مفعّل";
+    }
+
     function loadConfig() {
-      // Migrate from Hazma v3 config seamlessly if v4 is empty
       try {
         const saved = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
-        if (saved) {
-          Object.assign(state.cfg, saved);
-        } else {
-          const old = JSON.parse(localStorage.getItem("hazma_gh_cfg_v2") || localStorage.getItem("hazma_gh_cfg") || "null");
-          if (old) {
-            state.cfg.token = old.token || "";
-            state.cfg.owner = old.owner || "abdo4467j-ai";
-            state.cfg.repo = old.repo || "apk-cloud-builder";
-            state.cfg.branch = old.branch || "main";
+        if (saved) Object.assign(state.cfg, saved);
+        // Auto-migrate token seamlessly from Hazma v1/v2/v3 if missing in v4
+        if (!state.cfg.token) {
+          for (const oldKey of ["hazma_gh_cfg_v1", "hazma_gh_cfg_v2", "hazma_gh_cfg"]) {
+            const old = JSON.parse(localStorage.getItem(oldKey) || "null");
+            if (old && old.token) {
+              state.cfg.token = old.token;
+              if (old.owner) state.cfg.owner = old.owner;
+              if (old.repo) state.cfg.repo = old.repo;
+              if (old.branch) state.cfg.branch = old.branch;
+              localStorage.setItem(CFG_KEY, JSON.stringify(state.cfg));
+              break;
+            }
           }
         }
       } catch (_) {}
+
       $("cfgToken").value = state.cfg.token;
       $("cfgOwner").value = state.cfg.owner;
       $("cfgRepo").value = state.cfg.repo;
@@ -1519,6 +1516,7 @@
       $("cfgGeminiModel").value = state.cfg.geminiModel || "gemini-2.5-flash";
       $("swAutoAi").classList.toggle("on", state.cfg.autoAi !== false);
       updateRepoLinks();
+      updateHeroStats();
     }
 
     function saveConfig() {
@@ -1530,6 +1528,7 @@
       state.cfg.geminiModel = $("cfgGeminiModel").value;
       localStorage.setItem(CFG_KEY, JSON.stringify(state.cfg));
       updateRepoLinks();
+      updateHeroStats();
     }
 
     function updateRepoLinks() {
@@ -1539,11 +1538,7 @@
     }
 
     function ghHeaders(extra = {}) {
-      const h = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        ...extra
-      };
+      const h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...extra };
       if (state.cfg.token) h["Authorization"] = `Bearer ${state.cfg.token}`;
       return h;
     }
@@ -1557,32 +1552,29 @@
         return false;
       }
       try {
-        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}`, {
-          headers: ghHeaders()
-        });
+        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}`, { headers: ghHeaders() });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         dot.className = "status-dot ok";
         txt.textContent = "متصل";
         if (showToast) toast("تم الاتصال بـ GitHub بنجاح ✓");
         refreshKeystores();
+        loadReleases();
         return true;
-      } catch (e) {
+      } catch (_) {
         dot.className = "status-dot warn";
         txt.textContent = "خطأ اتصال";
-        if (showToast) toast("تعذر الاتصال بـ GitHub — تحقق من التوكن واسم المستودع");
+        if (showToast) toast("تعذر الاتصال بـ GitHub — تحقق من التوكن");
         return false;
       }
     }
 
-    // ==================== LIGHTWEIGHT LOCAL ZIP INSPECTOR ====================
-    // Reads app/build.gradle(.kts) & strings.xml directly in browser before uploading!
+    // ==================== LOCAL ZIP INSPECTOR ====================
     async function inspectProjectZip(file) {
       const buf = await file.arrayBuffer();
       const view = new DataView(buf);
       const bytes = new Uint8Array(buf);
       const decoder = new TextDecoder("utf-8", { fatal: false });
 
-      // Find End of Central Directory (EOCD) signature 0x06054b50
       let eocd = -1;
       for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
         if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
@@ -1682,7 +1674,6 @@
           $("inSlugOverride").value = "";
           updateExpectedOutputName();
 
-          // Check if persistent keystore already exists in repo!
           const safeId = info.appId.replace(/[^A-Za-z0-9._-]/g, "");
           const exists = state.keystores.has(`${safeId}.jks.enc`);
           $("detSigningBadgeWrap").innerHTML = exists
@@ -1692,7 +1683,6 @@
       } catch (_) {}
     }
 
-    // ==================== BASE64 & GITHUB UPLOAD ====================
     function fileToBase64(file) {
       return new Promise((resolve, reject) => {
         const r = new FileReader();
@@ -1701,10 +1691,7 @@
         r.readAsDataURL(file);
       });
     }
-
-    function strToBase64(str) {
-      return btoa(unescape(encodeURIComponent(str)));
-    }
+    function strToBase64(str) { return btoa(unescape(encodeURIComponent(str))); }
 
     async function ghPutFile(path, contentB64, message) {
       const url = `https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/contents/${path}`;
@@ -1713,24 +1700,17 @@
         headers: ghHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ message, content: contentB64, branch: state.cfg.branch })
       });
-      if (!res.ok) {
-        const t = await res.text();
-        throw new Error(`فشل رفع الملف (${res.status}): ${t.slice(0, 120)}`);
-      }
+      if (!res.ok) throw new Error(`فشل رفع الملف (${res.status})`);
       return res.json();
     }
 
-    // ==================== BUILD ORCHESTRATION ====================
     async function startCloudBuild() {
       if (!state.cfg.token) {
         toast("أدخل GitHub Token من القائمة الجانبية أولاً");
         openLayer("sideDrawer");
         return;
       }
-      if (!state.zipFile) {
-        toast("اختر ملف ZIP للمشروع أولاً");
-        return;
-      }
+      if (!state.zipFile) { toast("اختر ملف ZIP للمشروع أولاً"); return; }
 
       const jobId = String(Date.now()).slice(-7);
       const slugOverride = $("inSlugOverride").value.trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -1799,18 +1779,15 @@
         $("liveBuildTitle").textContent = "قيد البناء والتوقيع السحابي...";
         addLog(`[3/4] Polling GitHub Actions every 6s...`);
 
-        // Poll for the triggered run
         let matchedRunId = null;
         const pollStart = Date.now() - 8000;
         clearInterval(state.pollTimer);
         state.pollTimer = setInterval(async () => {
           try {
-            const rRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?event=workflow_dispatch&per_page=8`, {
-              headers: ghHeaders()
-            });
+            const rRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?event=workflow_dispatch&per_page=8`, { headers: ghHeaders() });
             const rData = await rRes.json();
             const runs = rData.workflow_runs || [];
-            let run = matchedRunId ? runs.find((x) => x.id === matchedRunId) : runs.find((x) => new Date(x.created_at).getTime() >= pollStart);
+            const run = matchedRunId ? runs.find((x) => x.id === matchedRunId) : runs.find((x) => new Date(x.created_at).getTime() >= pollStart);
             if (!run) return;
             matchedRunId = run.id;
 
@@ -1848,14 +1825,11 @@
                 state.lastFailedContext = state.detected;
                 $("liveFailActions").classList.remove("hidden");
                 loadRuns();
-                if (state.cfg.autoAi && state.cfg.geminiKey) {
-                  diagnoseRunWithAI(run.id, state.detected);
-                }
+                if (state.cfg.autoAi && state.cfg.geminiKey) diagnoseRunWithAI(run.id, state.detected);
               }
             }
           } catch (_) {}
         }, 6000);
-
       } catch (err) {
         clearInterval(state.pollTimer);
         clearInterval(state.clockTimer);
@@ -1867,14 +1841,11 @@
       }
     }
 
-    // ==================== RELEASES & KEYSTORES ====================
     function parseReleaseMeta(rel) {
       const asset = (rel.assets || []).find((a) => /\.(apk|aab)$/i.test(a.name)) || (rel.assets || [])[0];
       let meta = null;
       const m = (rel.body || "").match(/<!--\s*HAZMA_META:(\{[\s\S]*?\})\s*-->/);
-      if (m) {
-        try { meta = JSON.parse(m[1]); } catch (_) {}
-      }
+      if (m) { try { meta = JSON.parse(m[1]); } catch (_) {} }
       const fileName = (asset && asset.name) || (meta && meta.fileName) || `${rel.tag_name}.apk`;
       const appName = (meta && meta.appName) || rel.name || rel.tag_name;
       const appId = (meta && meta.appId) || "legacy.release";
@@ -1898,12 +1869,11 @@
     async function loadReleases() {
       if (!state.cfg.owner || !state.cfg.repo) return;
       try {
-        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/releases?per_page=60`, {
-          headers: ghHeaders()
-        });
+        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/releases?per_page=60`, { headers: ghHeaders() });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         state.releases = (Array.isArray(data) ? data : []).map(parseReleaseMeta);
+        updateHeroStats();
         renderReleases();
       } catch (e) {
         $("releasesList").innerHTML = `<div class="empty-state">تعذّر جلب الإصدارات (${e.message})</div>`;
@@ -1913,10 +1883,7 @@
     function renderReleases() {
       const q = $("releaseSearch").value.trim().toLowerCase();
       const filtered = state.releases.filter((r) =>
-        !q ||
-        r.appName.toLowerCase().includes(q) ||
-        r.appId.toLowerCase().includes(q) ||
-        r.fileName.toLowerCase().includes(q)
+        !q || r.appName.toLowerCase().includes(q) || r.appId.toLowerCase().includes(q) || r.fileName.toLowerCase().includes(q)
       );
 
       if (!filtered.length) {
@@ -1924,7 +1891,6 @@
         return;
       }
 
-      // Group by appId (or appName for legacy releases)
       const groups = new Map();
       for (const r of filtered) {
         const key = r.appId !== "legacy.release" ? r.appId : r.appName;
@@ -1932,7 +1898,9 @@
         groups.get(key).items.push(r);
       }
 
+      let idx = 0;
       $("releasesList").innerHTML = Array.from(groups.values()).map((g) => {
+        const grad = AVATAR_GRADS[idx++ % AVATAR_GRADS.length];
         const letter = (g.appName || "A").trim().charAt(0).toUpperCase();
         const itemsHtml = g.items.map((r) => `
           <div class="ver-item">
@@ -1941,7 +1909,7 @@
               <span style="font-size:11.5px;color:var(--text-muted);">${formatDate(r.createdAt)}</span>
             </div>
             <div class="ver-filename">${escHtml(r.fileName)} ${r.fileSize ? `• ${formatBytes(r.fileSize)}` : ""}</div>
-            ${r.signingStatus ? `<div style="font-size:11.5px;color:var(--success);">${escHtml(r.signingStatus)}</div>` : ""}
+            ${r.signingStatus ? `<div style="font-size:11.5px;color:var(--success);font-weight:600;">${escHtml(r.signingStatus)}</div>` : ""}
             <div class="btn-row">
               <a class="btn btn-primary btn-sm" style="flex:1;height:40px;" href="${escAttr(r.downloadUrl)}" download="${escAttr(r.fileName)}" target="_blank" rel="noopener">
                 <svg class="solar" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -1956,13 +1924,13 @@
           <div class="app-group">
             <div class="app-group-head">
               <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                <div class="app-avatar">${escHtml(letter)}</div>
+                <div class="app-avatar" style="background:${grad};">${escHtml(letter)}</div>
                 <div style="min-width:0;">
                   <div style="font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(g.appName)}</div>
                   <div style="font-size:12px;color:var(--text-muted);direction:ltr;text-align:right;">${escHtml(g.appId)}</div>
                 </div>
               </div>
-              <span class="badge info">${g.items.length} إصدار</span>
+              <span class="badge teal">${g.items.length} إصدار</span>
             </div>
             ${itemsHtml}
           </div>
@@ -1973,33 +1941,27 @@
     async function refreshKeystores() {
       if (!state.cfg.token) return;
       try {
-        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/contents/keystores`, {
-          headers: ghHeaders()
-        });
+        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/contents/keystores`, { headers: ghHeaders() });
         if (!res.ok) {
-          $("keystoresList").innerHTML = `<span class="badge info">لا توجد مفاتيح محفوظة بعد (تُنشأ تلقائياً مع أول بناء)</span>`;
+          state.keystores = new Set();
+          updateHeroStats();
+          $("keystoresList").innerHTML = `<span class="badge info">لا توجد مفاتيح محفوظة بعد (تُنشأ مع أول بناء)</span>`;
           return;
         }
         const files = await res.json();
         state.keystores = new Set((Array.isArray(files) ? files : []).map((f) => f.name));
-        if (!state.keystores.size) {
-          $("keystoresList").innerHTML = `<span class="badge info">لا توجد مفاتيح محفوظة بعد</span>`;
-          return;
-        }
-        $("keystoresList").innerHTML = Array.from(state.keystores).map((name) =>
-          `<span class="badge ok">${escHtml(name.replace(/\.jks\.enc$/, ""))}</span>`
-        ).join("");
+        updateHeroStats();
+        $("keystoresList").innerHTML = state.keystores.size
+          ? Array.from(state.keystores).map((n) => `<span class="badge ok">${escHtml(n.replace(/\.jks\.enc$/, ""))}</span>`).join("")
+          : `<span class="badge info">لا توجد مفاتيح محفوظة بعد</span>`;
       } catch (_) {}
     }
 
-    // ==================== RUNS & LOGS ====================
     async function loadRuns() {
       if (!state.cfg.owner || !state.cfg.repo) return;
       try {
         if (!state.releases.length) await loadReleases();
-        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?per_page=20`, {
-          headers: ghHeaders()
-        });
+        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?per_page=20`, { headers: ghHeaders() });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         state.runs = data.workflow_runs || [];
@@ -2010,10 +1972,8 @@
     }
 
     function matchReleaseForRun(run) {
-      // Match by timestamp proximity (within 4 minutes of run completion)
       const endMs = new Date(run.updated_at || run.created_at).getTime();
-      let best = null;
-      let bestDiff = 5 * 60 * 1000;
+      let best = null, bestDiff = 5 * 60 * 1000;
       for (const r of state.releases) {
         const diff = Math.abs(new Date(r.createdAt).getTime() - endMs);
         if (diff < bestDiff) { bestDiff = diff; best = r; }
@@ -2026,23 +1986,22 @@
         $("runsList").innerHTML = `<div class="empty-state">لا توجد عمليات بناء مسجّلة بعد</div>`;
         return;
       }
-
       $("runsList").innerHTML = state.runs.map((run) => {
         const isOk = run.conclusion === "success";
         const isFail = run.status === "completed" && !isOk;
-        const badgeCls = isOk ? "ok" : isFail ? "err" : "warn";
+        const cls = isOk ? "ok" : isFail ? "err" : "warn";
         const badgeTxt = isOk ? "ناجح" : isFail ? "فاشل" : "قيد البناء";
         const rel = isOk ? matchReleaseForRun(run) : null;
         const title = rel ? `${rel.appName} ${rel.versionName ? "v" + rel.versionName : ""}` : `عملية بناء #${run.run_number}`;
 
         return `
-          <div class="run-card">
+          <div class="run-card ${cls}">
             <div class="run-top">
               <div class="run-info">
                 <div class="run-title">${escHtml(title)}</div>
                 <div class="run-sub">${formatDate(run.created_at)} • #${run.run_number}${rel ? ` • ${escHtml(rel.fileName)}` : ""}</div>
               </div>
-              <span class="badge ${badgeCls}">${badgeTxt}</span>
+              <span class="badge ${cls}">${badgeTxt}</span>
             </div>
             <div class="btn-row">
               ${rel ? `
@@ -2060,38 +2019,26 @@
     }
 
     async function fetchRunLogText(runId) {
-      const jobsRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${runId}/jobs`, {
-        headers: ghHeaders()
-      });
+      const jobsRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${runId}/jobs`, { headers: ghHeaders() });
       const jobsData = await jobsRes.json();
       const job = (jobsData.jobs || [])[0];
       if (!job) return "لم يتم العثور على تفاصيل الوظيفة.";
 
-      // Try fetching raw job logs first; fallback to check-run annotations + failed steps
       let logText = "";
       try {
-        const logRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/jobs/${job.id}/logs`, {
-          headers: ghHeaders()
-        });
+        const logRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/jobs/${job.id}/logs`, { headers: ghHeaders() });
         if (logRes.ok) logText = await logRes.text();
       } catch (_) {}
 
       if (!logText || logText.length < 30) {
-        const parts = [];
-        parts.push(`Job: ${job.name} (${job.conclusion || job.status})`);
-        for (const st of (job.steps || [])) {
-          parts.push(`[${st.conclusion || st.status}] Step ${st.number}: ${st.name}`);
-        }
+        const parts = [`Job: ${job.name} (${job.conclusion || job.status})`];
+        for (const st of (job.steps || [])) parts.push(`[${st.conclusion || st.status}] Step ${st.number}: ${st.name}`);
         try {
-          const annRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/check-runs/${job.id}/annotations`, {
-            headers: ghHeaders()
-          });
+          const annRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/check-runs/${job.id}/annotations`, { headers: ghHeaders() });
           const anns = await annRes.json();
           if (Array.isArray(anns) && anns.length) {
             parts.push("\n--- Annotations / Errors ---");
-            for (const a of anns) {
-              parts.push(`${a.path || ""}:${a.start_line || ""} [${a.annotation_level}] ${a.message}`);
-            }
+            for (const a of anns) parts.push(`${a.path || ""}:${a.start_line || ""} [${a.annotation_level}] ${a.message}`);
           }
         } catch (_) {}
         logText = parts.join("\n");
@@ -2102,8 +2049,7 @@
     function renderLogContent() {
       let text = state.rawLogText || "";
       if (state.logErrorsOnly) {
-        const lines = text.split("\n");
-        const errLines = lines.filter((l) => /error:|exception|FAILURE:|What went wrong|::error::|Execution failed|unresolved reference|cannot find symbol|Caused by:/i.test(l));
+        const errLines = text.split("\n").filter((l) => /error:|exception|FAILURE:|What went wrong|::error::|Execution failed|unresolved reference|cannot find symbol|Caused by:/i.test(l));
         text = errLines.length ? errLines.join("\n") : "لم يتم العثور على أسطر أخطاء واضحة — أعرض السجل الكامل.";
       }
       const box = $("logSheetContent");
@@ -2125,10 +2071,9 @@
       }
     };
 
-    // ==================== AI ERROR DIAGNOSIS + GEMINI PRO PROMPT ====================
     async function diagnoseRunWithAI(runId, appCtx = null) {
       if (!state.cfg.geminiKey) {
-        toast("أضف Gemini API Key في القائمة الجانبية ← إعدادات الذكاء الاصطناعي");
+        toast("أضف Gemini API Key في القائمة الجانبية ← الذكاء الاصطناعي");
         openLayer("sideDrawer");
         return;
       }
@@ -2139,7 +2084,6 @@
 
       try {
         const fullLog = await fetchRunLogText(runId);
-        // Extract focused error tail (last ~9000 chars + error lines)
         const lines = fullLog.split("\n");
         const errorLines = lines.filter((l) => /error:|FAILURE:|What went wrong|Execution failed|::error::|Caused by:|cannot find symbol|Unresolved reference|AAPT|Duplicate|Exception/i.test(l)).slice(-45);
         const tail = lines.slice(-110).join("\n");
@@ -2163,20 +2107,14 @@
           })
         });
 
-        if (!resp.ok) {
-          const errTxt = await resp.text();
-          throw new Error(`Gemini API (${resp.status}): ${errTxt.slice(0, 140)}`);
-        }
-
+        if (!resp.ok) throw new Error(`Gemini API (${resp.status}): ${(await resp.text()).slice(0, 140)}`);
         const data = await resp.json();
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         let parsed = null;
-        try {
-          parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, "").trim());
-        } catch (_) {
+        try { parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, "").trim()); } catch (_) {
           parsed = {
             explanation_ar: rawText || "لم يتمكن الذكاء الاصطناعي من تحليل السجل.",
-            gemini_pro_prompt: `حدث خطأ أثناء بناء تطبيق أندرويد على Gradle:\n\n${errorLines.join("\n").slice(0, 1500)}\n\nأصلح هذا الخطأ في ملفات المشروع بدقة دون التأثير على باقي الميزات.`
+            gemini_pro_prompt: `حدث خطأ أثناء بناء تطبيق أندرويد على Gradle:\n\n${errorLines.join("\n").slice(0, 1500)}\n\nأصلح هذا الخطأ بدقة دون كسر باقي المشروع.`
           };
         }
 
@@ -2194,7 +2132,6 @@
 
     window.__diagnoseRun = (runId) => diagnoseRunWithAI(runId, null);
 
-    // ==================== NAVIGATION ====================
     const TAB_META = {
       build: { title: "حزمة", sub: "بناء وتوقيع تطبيقات أندرويد السحابي", view: "viewBuild" },
       runs: { title: "سجل التنفيذ", sub: "نتائج البناء، السجلات، وتشخيص AI", view: "viewRuns" },
@@ -2210,112 +2147,60 @@
       $("topbarTitle").textContent = TAB_META[tab].title;
       $("topbarSub").textContent = TAB_META[tab].sub;
       window.scrollTo({ top: 0, behavior: "instant" });
-
-      if (!fromPop && tab !== "build") {
-        try { history.pushState({ hazmaTab: tab }, ""); } catch (_) {}
-      }
+      if (!fromPop && tab !== "build") { try { history.pushState({ hazmaTab: tab }, ""); } catch (_) {} }
       if (tab === "runs") loadRuns();
       if (tab === "releases") loadReleases();
     }
 
-    // ==================== HELPERS ====================
-    function escHtml(s) {
-      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-    }
-    function escAttr(s) {
-      return escHtml(s).replace(/`/g, "&#96;");
-    }
-    function formatBytes(b) {
-      if (!b) return "";
-      if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
-      return `${(b / 1024 / 1024).toFixed(2)} MB`;
-    }
-    function formatDate(iso) {
-      try {
-        return new Date(iso).toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-      } catch (_) { return iso || ""; }
-    }
+    function escHtml(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])); }
+    function escAttr(s) { return escHtml(s).replace(/`/g, "&#96;"); }
+    function formatBytes(b) { if (!b) return ""; return b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 / 1024).toFixed(2)} MB`; }
+    function formatDate(iso) { try { return new Date(iso).toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (_) { return iso || ""; } }
     async function copyText(txt, okMsg = "تم النسخ ✓") {
-      try {
-        await navigator.clipboard.writeText(txt);
-        toast(okMsg);
-      } catch (_) {
-        const ta = document.createElement("textarea");
-        ta.value = txt;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        ta.remove();
-        toast(okMsg);
+      try { await navigator.clipboard.writeText(txt); toast(okMsg); } catch (_) {
+        const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(okMsg);
       }
     }
     window.__copyUrl = (u) => copyText(u, "تم نسخ رابط التنزيل المباشر ✓");
 
-    // ==================== WIRE EVENTS ====================
     $("btnOpenDrawer").addEventListener("click", () => openLayer("sideDrawer"));
     $("btnStatusPill").addEventListener("click", () => openLayer("sideDrawer"));
     $("btnCloseDrawer").addEventListener("click", () => closeAllLayers());
     $("backdrop").addEventListener("click", () => closeAllLayers());
-    document.querySelectorAll("[data-close-sheet]").forEach((el) => {
-      el.addEventListener("click", () => closeAllLayers());
-    });
+    document.querySelectorAll("[data-close-sheet]").forEach((el) => el.addEventListener("click", () => closeAllLayers()));
+    document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
-
-    // Dropzone & ZIP input
     $("dropzone").addEventListener("click", () => $("zipInput").click());
     $("btnChangeZip").addEventListener("click", () => $("zipInput").click());
     $("zipInput").addEventListener("change", (e) => handleZipSelected(e.target.files[0]));
     $("dropzone").addEventListener("dragover", (e) => { e.preventDefault(); $("dropzone").classList.add("dragover"); });
     $("dropzone").addEventListener("dragleave", () => $("dropzone").classList.remove("dragover"));
-    $("dropzone").addEventListener("drop", (e) => {
-      e.preventDefault();
-      $("dropzone").classList.remove("dragover");
-      handleZipSelected(e.dataTransfer.files[0]);
-    });
-
+    $("dropzone").addEventListener("drop", (e) => { e.preventDefault(); $("dropzone").classList.remove("dragover"); handleZipSelected(e.dataTransfer.files[0]); });
     $("inSlugOverride").addEventListener("input", updateExpectedOutputName);
 
-    // Segmented buttons
     $("segBuildType").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
+      const btn = e.target.closest(".seg-btn"); if (!btn) return;
       state.buildType = btn.dataset.val;
       $("segBuildType").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
       updateExpectedOutputName();
     });
-
     $("segJdk").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
+      const btn = e.target.closest(".seg-btn"); if (!btn) return;
       state.jdkVersion = btn.dataset.val;
       $("segJdk").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
     });
-
     $("swCustomSign").addEventListener("click", () => {
       state.customSigning = !state.customSigning;
       $("swCustomSign").classList.toggle("on", state.customSigning);
       $("customSignFields").classList.toggle("hidden", !state.customSigning);
     });
-
     $("swAutoAi").addEventListener("click", () => {
       state.cfg.autoAi = !state.cfg.autoAi;
       $("swAutoAi").classList.toggle("on", state.cfg.autoAi);
       saveConfig();
     });
-
-    $("swDarkMode").addEventListener("click", () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      applyTheme(next);
-    });
-
-    $("btnSaveCfg").addEventListener("click", async () => {
-      saveConfig();
-      await verifyGitHub(true);
-    });
-
+    $("swDarkMode").addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+    $("btnSaveCfg").addEventListener("click", async () => { saveConfig(); await verifyGitHub(true); });
     $("cfgGeminiKey").addEventListener("change", saveConfig);
     $("cfgGeminiModel").addEventListener("change", saveConfig);
     $("btnRefreshKeys").addEventListener("click", () => refreshKeystores().then(() => toast("تم تحديث قائمة المفاتيح")));
@@ -2324,14 +2209,9 @@
     $("btnRefreshReleases").addEventListener("click", loadReleases);
     $("releaseSearch").addEventListener("input", renderReleases);
 
-    $("btnLiveAiDiagnose").addEventListener("click", () => {
-      if (state.lastFailedRunId) diagnoseRunWithAI(state.lastFailedRunId, state.lastFailedContext);
-    });
-    $("btnLiveViewLog").addEventListener("click", () => {
-      if (state.lastFailedRunId) window.__openRunLog(state.lastFailedRunId, "الأخير");
-    });
+    $("btnLiveAiDiagnose").addEventListener("click", () => { if (state.lastFailedRunId) diagnoseRunWithAI(state.lastFailedRunId, state.lastFailedContext); });
+    $("btnLiveViewLog").addEventListener("click", () => { if (state.lastFailedRunId) window.__openRunLog(state.lastFailedRunId, "الأخير"); });
 
-    // Log Viewer Controls
     $("btnToggleWrap").addEventListener("click", () => {
       state.logWrap = !state.logWrap;
       $("btnToggleWrap").textContent = `لف الأسطر: ${state.logWrap ? "مفعّل" : "أفقي"}`;
@@ -2345,7 +2225,6 @@
     $("btnCopyLog").addEventListener("click", () => copyText(state.rawLogText, "تم نسخ السجل بالكامل ✓"));
     $("btnCopyAiPrompt").addEventListener("click", () => copyText($("aiFixPrompt").textContent, "تم نسخ برومبت الإصلاح لـ Gemini Pro ✓"));
 
-    // PWA Install & Service Worker
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       state.deferredInstallPrompt = e;
@@ -2359,11 +2238,8 @@
       $("btnInstallPwa").classList.add("hidden");
     });
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 
-    // Boot
     applyTheme(localStorage.getItem(THEME_KEY) || "light");
     loadConfig();
     verifyGitHub(false);
