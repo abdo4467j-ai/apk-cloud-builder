@@ -1,18 +1,18 @@
-        MotionHelper.staggerReveal(binding.cardSettingsCache, 3);
-                    ^
-  symbol:   method staggerReveal(LinearLayout,int)
-  location: class MotionHelper
-/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/settings/SettingsFragment.java:110: error: cannot find symbol
-        MotionHelper.staggerReveal(binding.cardSettingsAbout, 4);
-                    ^
-  symbol:   method staggerReveal(LinearLayout,int)
-  location: class MotionHelper
+/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/profile/ProfileActivity.java:344: error: local variables referenced from a lambda expression must be final or effectively final
+                        binding.tvProfileCompanionName.setText(cm.getName());
+                                                               ^
+/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/profile/ProfileActivity.java:396: error: local variables referenced from a lambda expression must be final or effectively final
+                cm.setSkinIndex(idx);
+                ^
+/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/profile/ProfileActivity.java:416: error: local variables referenced from a lambda expression must be final or effectively final
+                cm.setPersonalityIndex(idx);
+                ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-5 errors
+8 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798492772607.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798533150858.json
 
 FAILURE: Build failed with an exception.
 
@@ -216,5 +216,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 16s
+BUILD FAILED in 19s
 31 actionable tasks: 25 executed, 6 from cache
