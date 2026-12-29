@@ -1001,6 +1001,14 @@
           </div>
         </div>
 
+        <div class="switch-row" style="margin-top: 12px;">
+          <div>
+            <div style="font-size: 13.5px; font-weight: 700;">الإصلاح التلقائي بالذكاء الاصطناعي أثناء البناء</div>
+            <div style="font-size: 11.5px; color: var(--text-muted);">يصلح أخطاء الكود (Java/Kotlin/XML) ويعيد المحاولة تلقائياً حتى مرتين</div>
+          </div>
+          <button type="button" class="switch on" id="swAutoHeal" aria-label="إصلاح تلقائي أثناء البناء"></button>
+        </div>
+
         <div class="switch-row" style="margin-top: 10px;">
           <div>
             <div style="font-size: 13.5px; font-weight: 700;">تجاوز التوقيع التلقائي بمفتاح مخصص</div>
@@ -1242,6 +1250,9 @@
           <div style="font-size:13px;font-weight:700;">تشخيص تلقائي عند فشل البناء</div>
           <button type="button" class="switch on" id="swAutoAi" aria-label="تشخيص تلقائي"></button>
         </div>
+        <div style="font-size:11.5px;color:var(--text-secondary);margin-top:8px;line-height:1.6;">
+          لتفعيل <b>الإصلاح التلقائي أثناء البناء</b>، أضف نفس المفتاح في <b>GitHub Secrets</b> باسم <code style="font-family:var(--font-mono);color:var(--ai);font-weight:700;">GEMINI_API_KEY</code>.
+        </div>
       </div>
 
       <!-- Persistent Per-App Keystores Overview -->
@@ -1378,6 +1389,7 @@
 
     const CFG_KEY = "hazma_v4_cfg";
     const THEME_KEY = "hazma_v4_theme";
+    const ACTIVE_BUILD_KEY = "hazma_v4_active_build";
     const AVATAR_GRADS = [
       "linear-gradient(135deg,#2563EB,#4F46E5)",
       "linear-gradient(135deg,#059669,#0D9488)",
@@ -1403,6 +1415,7 @@
       buildType: "release_apk",
       jdkVersion: "auto",
       customSigning: false,
+      aiAutoHeal: true,
       releases: [],
       runs: [],
       keystores: new Set(),
@@ -1709,6 +1722,210 @@
       return res.json();
     }
 
+    function saveActiveBuild(info) {
+      try { localStorage.setItem(ACTIVE_BUILD_KEY, JSON.stringify(info)); } catch (_) {}
+    }
+    function loadActiveBuild() {
+      try {
+        const raw = localStorage.getItem(ACTIVE_BUILD_KEY);
+        if (!raw) return null;
+        const info = JSON.parse(raw);
+        if (!info || !info.startTs || (Date.now() - info.startTs > 35 * 60 * 1000)) {
+          localStorage.removeItem(ACTIVE_BUILD_KEY);
+          return null;
+        }
+        return info;
+      } catch (_) { return null; }
+    }
+    function clearActiveBuild() {
+      try { localStorage.removeItem(ACTIVE_BUILD_KEY); } catch (_) {}
+    }
+
+    function translateStepName(name) {
+      if (!name) return "قيد البناء السحابي...";
+      if (/Checkout/i.test(name)) return "جاري تجهيز المستودع...";
+      if (/Extract Project|Pre-Flight/i.test(name)) return "فك الضغط والفحص الذكي المسبق...";
+      if (/Setup Java|JDK/i.test(name)) return "تجهيز بيئة Java JDK...";
+      if (/Setup Gradle/i.test(name)) return "تجهيز Gradle...";
+      if (/Compile Android|Auto-Heal/i.test(name)) return "ترجمة التطبيق (+ الإصلاح التلقائي بالـ AI)...";
+      if (/Signing|Auto-Detect App/i.test(name)) return "التوقيع الدائم وتجهيز APK...";
+      if (/Save Encrypted Keystore/i.test(name)) return "حفظ المفتاح المشفّر وتنظيف المؤقت...";
+      if (/Publish Permanent/i.test(name)) return "نشر الإصدار الدائم على GitHub...";
+      return name;
+    }
+
+    function attachLiveMonitor(info, initialLogs = []) {
+      const logs = [...initialLogs];
+      const addLog = (line) => {
+        if (!line || logs[logs.length - 1] === line) return;
+        logs.push(line);
+        $("liveMiniLog").textContent = logs.join("\n");
+        $("liveMiniLog").scrollTop = $("liveMiniLog").scrollHeight;
+      };
+
+      $("btnStartBuild").disabled = true;
+      $("liveBuildCard").classList.remove("hidden");
+      $("liveDoneActions").classList.add("hidden");
+      $("liveFailActions").classList.add("hidden");
+      $("liveSpinner").classList.add("spin");
+      $("liveBuildTitle").textContent = info.appName ? `جاري تجهيز ${info.appName}...` : "قيد البناء والتوقيع السحابي...";
+      $("liveProgressFill").style.width = "50%";
+      $("liveMiniLog").textContent = logs.join("\n");
+
+      const startTs = info.startTs || Date.now();
+      const updateClock = () => {
+        const s = Math.max(0, Math.floor((Date.now() - startTs) / 1000));
+        $("liveBuildTimer").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      };
+      updateClock();
+      clearInterval(state.clockTimer);
+      state.clockTimer = setInterval(updateClock, 1000);
+
+      let matchedRunId = info.runId || null;
+      const pollStart = (info.pollStart || startTs) - 10000;
+
+      const pollOnce = async () => {
+        try {
+          let run = null;
+          if (matchedRunId) {
+            const rRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${matchedRunId}`, { headers: ghHeaders() });
+            if (rRes.ok) run = await rRes.json();
+          } else {
+            const rRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?event=workflow_dispatch&per_page=8`, { headers: ghHeaders() });
+            const rData = await rRes.json();
+            const runs = rData.workflow_runs || [];
+            run = runs.find((x) => new Date(x.created_at).getTime() >= pollStart);
+          }
+          if (!run || !run.id) return;
+          if (!matchedRunId) {
+            matchedRunId = run.id;
+            info.runId = run.id;
+            info.runNumber = run.run_number;
+            saveActiveBuild(info);
+          }
+
+          if (run.status === "queued" || run.status === "waiting" || run.status === "requested") {
+            $("liveProgressFill").style.width = "45%";
+            $("liveBuildTitle").textContent = `في طابور التنفيذ (#${run.run_number})...`;
+            addLog(`[Queue] Run #${run.run_number} queued on GitHub Actions...`);
+          } else if (run.status === "in_progress") {
+            // Fetch live step progress
+            try {
+              const jRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/runs/${run.id}/jobs`, { headers: ghHeaders() });
+              if (jRes.ok) {
+                const jData = await jRes.json();
+                const job = (jData.jobs || [])[0];
+                const steps = (job && job.steps) || [];
+                const activeStep = steps.find((s) => s.status === "in_progress");
+                const doneCount = steps.filter((s) => s.status === "completed").length;
+                if (steps.length) {
+                  const pct = Math.min(92, Math.max(52, Math.round(48 + (doneCount / steps.length) * 44)));
+                  $("liveProgressFill").style.width = `${pct}%`;
+                } else {
+                  $("liveProgressFill").style.width = "70%";
+                }
+                if (activeStep) {
+                  $("liveBuildTitle").textContent = translateStepName(activeStep.name);
+                  addLog(`[Step ${activeStep.number}] ${activeStep.name}`);
+                } else {
+                  addLog(`[Run #${run.run_number}] Building on Ubuntu runner...`);
+                }
+              }
+            } catch (_) {
+              $("liveProgressFill").style.width = "75%";
+              addLog(`[Run #${run.run_number}] Building on Ubuntu runner...`);
+            }
+          } else if (run.status === "completed") {
+            clearInterval(state.pollTimer);
+            clearInterval(state.clockTimer);
+            state.pollTimer = null;
+            clearActiveBuild();
+            $("liveSpinner").classList.remove("spin");
+            $("btnStartBuild").disabled = !state.zipFile;
+
+            if (run.conclusion === "success") {
+              $("liveProgressFill").style.width = "100%";
+              $("liveBuildTitle").textContent = "اكتمل البناء بنجاح ✓";
+              addLog(`[Done] Success! Fetching permanent Release...`);
+              await loadReleases();
+              const rel = (info.jobId && state.releases.find((r) => r.meta && r.meta.jobId === info.jobId))
+                || matchReleaseForRun(run)
+                || state.releases[0];
+              if (rel && rel.downloadUrl) {
+                $("btnLiveDownload").href = rel.downloadUrl;
+                $("btnLiveDownload").setAttribute("download", rel.fileName);
+                $("btnLiveDownloadText").textContent = `تنزيل ${rel.fileName}`;
+                $("btnLiveCopyLink").onclick = () => copyText(rel.downloadUrl, "تم نسخ رابط التنزيل المباشر ✓");
+                $("liveDoneActions").classList.remove("hidden");
+                addLog(`[Ready] ${rel.fileName} (${formatBytes(rel.fileSize)})`);
+                if (rel.aiHealSummary) {
+                  addLog(`[AI Auto-Heal ✓] ${rel.aiHealSummary}`);
+                  toast("نجح البناء بعد الإصلاح التلقائي بالذكاء الاصطناعي ✓");
+                }
+              }
+              refreshKeystores();
+              loadRuns();
+            } else {
+              $("liveProgressFill").style.width = "100%";
+              $("liveBuildTitle").textContent = "فشل البناء — جاهز للتشخيص";
+              addLog(`[Failed] Conclusion: ${run.conclusion}`);
+              state.lastFailedRunId = run.id;
+              state.lastFailedContext = info.detected || state.detected;
+              $("liveFailActions").classList.remove("hidden");
+              loadRuns();
+              if (state.cfg.autoAi && state.cfg.geminiKey) diagnoseRunWithAI(run.id, state.lastFailedContext);
+            }
+          }
+        } catch (_) {}
+      };
+
+      clearInterval(state.pollTimer);
+      pollOnce();
+      state.pollTimer = setInterval(pollOnce, 5000);
+    }
+
+    async function checkResumeActiveBuild() {
+      if (!state.cfg.owner || !state.cfg.repo) return;
+      if (state.pollTimer) return;
+      const saved = loadActiveBuild();
+      if (saved) {
+        attachLiveMonitor(saved, [
+          `[Resume] استعادة متابعة البناء الجاري${saved.appName ? ` (${saved.appName})` : ""}...`
+        ]);
+        return;
+      }
+      // Fallback: check if any GitHub Actions build is currently running even if localStorage was cleared
+      try {
+        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?per_page=5`, { headers: ghHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const active = (data.workflow_runs || []).find((r) => r.status === "in_progress" || r.status === "queued");
+        if (active) {
+          const info = {
+            runId: active.id,
+            runNumber: active.run_number,
+            startTs: new Date(active.created_at).getTime(),
+            pollStart: new Date(active.created_at).getTime()
+          };
+          saveActiveBuild(info);
+          attachLiveMonitor(info, [`[Resume] تم العثور على عملية بناء نشطة (#${active.run_number}) — جاري المتابعة...`]);
+        }
+      } catch (_) {}
+    }
+
+    window.__resumeRun = (runId, runNumber, createdAt) => {
+      const info = {
+        runId,
+        runNumber,
+        startTs: createdAt ? new Date(createdAt).getTime() : Date.now(),
+        pollStart: createdAt ? new Date(createdAt).getTime() : Date.now()
+      };
+      saveActiveBuild(info);
+      switchTab("build");
+      attachLiveMonitor(info, [`[Resume] متابعة عملية البناء #${runNumber}...`]);
+      setTimeout(() => $("liveBuildCard").scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+    };
+
     async function startCloudBuild() {
       if (!state.cfg.token) {
         toast("أدخل GitHub Token من القائمة الجانبية أولاً");
@@ -1762,7 +1979,7 @@
 
         $("liveProgressFill").style.width = "35%";
         $("liveBuildTitle").textContent = "جاري تشغيل GitHub Actions...";
-        addLog(`[2/4] Triggering Gradle build (${state.buildType}, JDK ${state.jdkVersion})...`);
+        addLog(`[2/4] Triggering Gradle build (${state.buildType}, JDK ${state.jdkVersion}, Auto-Heal: ${state.aiAutoHeal ? "ON" : "OFF"})...`);
 
         const dispRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/dispatches`, {
           method: "POST",
@@ -1774,70 +1991,28 @@
               build_type: state.buildType,
               jdk_version: state.jdkVersion,
               app_slug_override: slugOverride,
-              signing_mode: state.customSigning ? "custom" : "auto_persistent"
+              signing_mode: state.customSigning ? "custom" : "auto_persistent",
+              ai_auto_heal: state.aiAutoHeal ? "true" : "false"
             }
           })
         });
         if (!dispRes.ok) throw new Error(`فشل تشغيل الـ Workflow (${dispRes.status})`);
 
-        $("liveProgressFill").style.width = "50%";
-        $("liveBuildTitle").textContent = "قيد البناء والتوقيع السحابي...";
-        addLog(`[3/4] Polling GitHub Actions every 6s...`);
-
-        let matchedRunId = null;
-        const pollStart = Date.now() - 8000;
-        clearInterval(state.pollTimer);
-        state.pollTimer = setInterval(async () => {
-          try {
-            const rRes = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/actions/workflows/build-android.yml/runs?event=workflow_dispatch&per_page=8`, { headers: ghHeaders() });
-            const rData = await rRes.json();
-            const runs = rData.workflow_runs || [];
-            const run = matchedRunId ? runs.find((x) => x.id === matchedRunId) : runs.find((x) => new Date(x.created_at).getTime() >= pollStart);
-            if (!run) return;
-            matchedRunId = run.id;
-
-            if (run.status === "in_progress") {
-              $("liveProgressFill").style.width = "75%";
-              const line = `[3/4] Building on Ubuntu runner (Run #${run.run_number})...`;
-              if (logs[logs.length - 1] !== line) addLog(line);
-            } else if (run.status === "completed") {
-              clearInterval(state.pollTimer);
-              clearInterval(state.clockTimer);
-              $("liveSpinner").classList.remove("spin");
-              $("btnStartBuild").disabled = false;
-
-              if (run.conclusion === "success") {
-                $("liveProgressFill").style.width = "100%";
-                $("liveBuildTitle").textContent = "اكتمل البناء بنجاح ✓";
-                addLog(`[4/4] Success! Fetching permanent Release...`);
-                await loadReleases();
-                const rel = state.releases.find((r) => r.meta && r.meta.jobId === jobId) || state.releases[0];
-                if (rel && rel.downloadUrl) {
-                  $("btnLiveDownload").href = rel.downloadUrl;
-                  $("btnLiveDownload").setAttribute("download", rel.fileName);
-                  $("btnLiveDownloadText").textContent = `تنزيل ${rel.fileName}`;
-                  $("btnLiveCopyLink").onclick = () => copyText(rel.downloadUrl, "تم نسخ رابط التنزيل المباشر ✓");
-                  $("liveDoneActions").classList.remove("hidden");
-                  addLog(`[Ready] ${rel.fileName} (${formatBytes(rel.fileSize)})`);
-                }
-                refreshKeystores();
-                loadRuns();
-              } else {
-                $("liveProgressFill").style.width = "100%";
-                $("liveBuildTitle").textContent = "فشل البناء — جاهز للتشخيص";
-                addLog(`[Failed] Conclusion: ${run.conclusion}`);
-                state.lastFailedRunId = run.id;
-                state.lastFailedContext = state.detected;
-                $("liveFailActions").classList.remove("hidden");
-                loadRuns();
-                if (state.cfg.autoAi && state.cfg.geminiKey) diagnoseRunWithAI(run.id, state.detected);
-              }
-            }
-          } catch (_) {}
-        }, 6000);
+        addLog(`[3/4] Polling GitHub Actions (يمكنك المغادرة والعودة لاحقاً)...`);
+        const activeInfo = {
+          jobId,
+          startTs,
+          pollStart: Date.now(),
+          appName: (state.detected && state.detected.appName) || state.zipFile.name,
+          detected: state.detected || null,
+          runId: null
+        };
+        saveActiveBuild(activeInfo);
+        attachLiveMonitor(activeInfo, logs);
       } catch (err) {
         clearInterval(state.pollTimer);
         clearInterval(state.clockTimer);
+        clearActiveBuild();
         $("liveSpinner").classList.remove("spin");
         $("btnStartBuild").disabled = false;
         $("liveBuildTitle").textContent = "تعذّر بدء البناء";
@@ -1867,6 +2042,7 @@
         versionName: (meta && meta.versionName) || "",
         versionCode: (meta && meta.versionCode) || "",
         signingStatus: (meta && meta.signingStatus) || "",
+        aiHealSummary: (meta && meta.aiHealSummary) || "",
         meta
       };
     }
@@ -1915,6 +2091,7 @@
             </div>
             <div class="ver-filename">${escHtml(r.fileName)} ${r.fileSize ? `• ${formatBytes(r.fileSize)}` : ""}</div>
             ${r.signingStatus ? `<div style="font-size:11.5px;color:var(--success);font-weight:600;">${escHtml(r.signingStatus)}</div>` : ""}
+            ${r.aiHealSummary ? `<div style="font-size:11.5px;color:var(--ai);font-weight:600;">⚡ إصلاح AI تلقائي: ${escHtml(r.aiHealSummary)}</div>` : ""}
             <div class="btn-row">
               <a class="btn btn-primary btn-sm" style="flex:1;height:40px;" href="${escAttr(r.downloadUrl)}" download="${escAttr(r.fileName)}" target="_blank" rel="noopener">
                 <svg class="solar" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -2015,6 +2192,7 @@
                   <span>تنزيل ${escHtml(rel.fileName)}</span>
                 </a>
               ` : ""}
+              ${(!isOk && !isFail) ? `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="window.__resumeRun(${run.id}, ${run.run_number}, '${escAttr(run.created_at)}')">متابعة التجهيز الآن</button>` : ""}
               <button class="btn btn-soft btn-sm" onclick="window.__openRunLog(${run.id}, ${run.run_number})">عرض السجل</button>
               ${isFail ? `<button class="btn btn-ai btn-sm" style="flex:1;" onclick="window.__diagnoseRun(${run.id})">تشخيص بالـ AI</button>` : ""}
             </div>
@@ -2245,6 +2423,10 @@
       state.jdkVersion = btn.dataset.val;
       $("segJdk").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
     });
+    $("swAutoHeal").addEventListener("click", () => {
+      state.aiAutoHeal = !state.aiAutoHeal;
+      $("swAutoHeal").classList.toggle("on", state.aiAutoHeal);
+    });
     $("swCustomSign").addEventListener("click", () => {
       state.customSigning = !state.customSigning;
       $("swCustomSign").classList.toggle("on", state.customSigning);
@@ -2298,7 +2480,10 @@
 
     applyTheme(localStorage.getItem(THEME_KEY) || "light");
     loadConfig();
-    verifyGitHub(false);
+    verifyGitHub(false).then(() => checkResumeActiveBuild());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkResumeActiveBuild();
+    });
   })();
   </script>
 </body>
