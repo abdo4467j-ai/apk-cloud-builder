@@ -1056,7 +1056,10 @@
             </svg>
             <span id="liveBuildTitle">جاري تجهيز البناء...</span>
           </div>
-          <span class="badge info" id="liveBuildTimer">00:00</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge info" id="liveBuildTimer">00:00</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btnStopMonitor" style="height:30px;padding:0 10px;font-size:11.5px;">إيقاف</button>
+          </div>
         </div>
 
         <div class="progress-track"><div class="progress-fill" id="liveProgressFill"></div></div>
@@ -1123,12 +1126,20 @@
           </span>
           <span>الإصدارات الدائمة</span>
         </div>
-        <button class="btn btn-soft btn-sm" id="btnRefreshReleases">
-          <svg class="solar" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 12a8 8 0 1 1-2.3-5.6L20 9m0-5v5h-5"/>
-          </svg>
-          <span>تحديث</span>
-        </button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-soft btn-sm" id="btnCleanupReleases" style="color:var(--danger);">
+            <svg class="solar" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m-9 0h10l-1 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 6Z"/>
+            </svg>
+            <span>إبقاء أحدث 2</span>
+          </button>
+          <button class="btn btn-soft btn-sm" id="btnRefreshReleases">
+            <svg class="solar" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 12a8 8 0 1 1-2.3-5.6L20 9m0-5v5h-5"/>
+            </svg>
+            <span>تحديث</span>
+          </button>
+        </div>
       </div>
 
       <input type="search" id="releaseSearch" class="input" placeholder="ابحث باسم التطبيق أو معرّف الحزمة..." />
@@ -1351,7 +1362,7 @@
                   <circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".7" fill="currentColor"/>
                 </svg>
               </span>
-              <span>شرح العطل (لتتعلم منه)</span>
+              <span>ملخص العطل والسبب الجذري</span>
             </div>
           </div>
           <div id="aiExplainText" style="font-size:14px;line-height:1.75;white-space:pre-wrap;color:var(--text);"></div>
@@ -1365,7 +1376,7 @@
                   <path d="M8 7h8M8 12h8M8 17h5"/><rect x="4" y="3" width="16" height="18" rx="3"/>
                 </svg>
               </span>
-              <span>برومبت الإصلاح الجاهز لـ Gemini Pro</span>
+              <span>برومبت الإصلاح والتحسين الجاهز لـ Gemini Pro</span>
             </div>
           </div>
           <div class="prompt-box" id="aiFixPrompt"></div>
@@ -1373,7 +1384,7 @@
             <svg class="solar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
             </svg>
-            <span>نسخ برومبت الإصلاح لـ Gemini Pro</span>
+            <span>نسخ برومبت الإصلاح والتحسين</span>
           </button>
         </div>
       </div>
@@ -2050,7 +2061,7 @@
     async function loadReleases() {
       if (!state.cfg.owner || !state.cfg.repo) return;
       try {
-        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/releases?per_page=60`, { headers: ghHeaders() });
+        const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/releases?per_page=100`, { headers: ghHeaders() });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         state.releases = (Array.isArray(data) ? data : []).map(parseReleaseMeta);
@@ -2097,7 +2108,8 @@
                 <svg class="solar" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
                 <span>تنزيل</span>
               </a>
-              <button class="btn btn-soft btn-sm" onclick="window.__copyUrl('${escAttr(r.downloadUrl)}')">نسخ رابط OTA</button>
+              <button class="btn btn-soft btn-sm" onclick="window.__copyUrl('${escAttr(r.downloadUrl)}')">نسخ OTA</button>
+              <button class="btn btn-soft btn-sm" style="color:var(--danger);padding:0 12px;" title="حذف الإصدار" onclick="window.__deleteRelease(${r.id}, '${escAttr(r.tag)}', '${escAttr(r.fileName)}')">حذف</button>
             </div>
           </div>
         `).join("");
@@ -2118,6 +2130,85 @@
           </div>
         `;
       }).join("");
+    }
+
+    async function deleteReleaseByIdAndTag(relId, tag) {
+      const rDel = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/releases/${relId}`, {
+        method: "DELETE",
+        headers: ghHeaders()
+      });
+      if (!rDel.ok && rDel.status !== 404) throw new Error(`HTTP ${rDel.status}`);
+      if (tag) {
+        await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/git/refs/tags/${encodeURIComponent(tag)}`, {
+          method: "DELETE",
+          headers: ghHeaders()
+        }).catch(() => {});
+      }
+    }
+
+    window.__deleteRelease = async (relId, tag, fileName) => {
+      if (!state.cfg.token) { toast("أدخل GitHub Token أولاً للحذف"); openLayer("sideDrawer"); return; }
+      if (!confirm(`هل تريد حذف الإصدار «${fileName || tag}» نهائياً من GitHub؟`)) return;
+      try {
+        toast("جاري حذف الإصدار...");
+        await deleteReleaseByIdAndTag(relId, tag);
+        state.releases = state.releases.filter((r) => r.id !== relId);
+        updateHeroStats();
+        renderReleases();
+        toast("تم حذف الإصدار نهائياً ✓");
+      } catch (e) {
+        toast(`تعذّر الحذف: ${e.message}`);
+      }
+    };
+
+    async function cleanupOldReleases() {
+      if (!state.cfg.token) { toast("أدخل GitHub Token أولاً للتنظيف"); openLayer("sideDrawer"); return; }
+      const btn = $("btnCleanupReleases");
+      btn.disabled = true;
+      try {
+        toast("جاري فحص جميع الإصدارات...");
+        let all = [];
+        for (let page = 1; page <= 4; page++) {
+          const res = await fetch(`https://api.github.com/repos/${state.cfg.owner}/${state.cfg.repo}/releases?per_page=100&page=${page}`, { headers: ghHeaders() });
+          if (!res.ok) break;
+          const chunk = await res.json();
+          if (!Array.isArray(chunk) || !chunk.length) break;
+          all.push(...chunk.map(parseReleaseMeta));
+          if (chunk.length < 100) break;
+        }
+        const groups = new Map();
+        for (const r of all) {
+          let key = r.appId !== "legacy.release" ? r.appId : (r.tag.replace(/-v[\d.].*$/i, "") || r.appName);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(r);
+        }
+        const toDelete = [];
+        for (const items of groups.values()) {
+          items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          if (items.length > 2) toDelete.push(...items.slice(2));
+        }
+        if (!toDelete.length) {
+          toast("كل التطبيقات تحتوي بالفعل على أحدث إصدارين أو أقل ✓");
+          return;
+        }
+        if (!confirm(`تم العثور على ${toDelete.length} إصداراً قديماً.\nسيتم حذفها نهائياً وإبقاء أحدث نسختين فقط من كل تطبيق. هل تريد المتابعة؟`)) return;
+        let done = 0;
+        for (const item of toDelete) {
+          try {
+            await deleteReleaseByIdAndTag(item.id, item.tag);
+            done++;
+            if (done % 5 === 0 || done === toDelete.length) {
+              toast(`جاري التنظيف... (${done}/${toDelete.length})`);
+            }
+          } catch (_) {}
+        }
+        await loadReleases();
+        toast(`تم تنظيف ${done} إصداراً قديماً بنجاح ✓`);
+      } catch (e) {
+        toast(`تعذّر التنظيف: ${e.message}`);
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function refreshKeystores() {
@@ -2301,8 +2392,8 @@
         const systemPrompt = `أنت مهندس أندرويد و Gradle خبير. حلّل سجل الخطأ التالي (${appInfoText}) بسرعة ودقة.
 أجب بـ JSON فقط وبالمفتاحين:
 {
-  "explanation_ar": "شرح مختصر وتعليمي بالعربية: 1) العطل والملف والسطر، 2) لماذا حدث وكيف تتجنبه.",
-  "gemini_pro_prompt": "برومبت عربي مباشر وجاهز لإرساله إلى Gemini Pro لإصلاح الخطأ بدقة مع ذكر الملف والسطر ورسالة الخطأ."
+  "explanation_ar": "ملخص تقني مباشر ومختصر بالعربية (سطران إلى 3 أسطر): السبب الجذري للعطل والملف المصدر الحقيقي المسؤول عنه (وليس فقط الملف المولّد داخل build/generated إن كان الخطأ في ViewBinding).",
+  "gemini_pro_prompt": "برومبت عربي هندسي مباشر وجاهز للنسخ وإرساله إلى Gemini Pro بهدف الإصلاح الفوري والتحسين الوقائي (وليس الشرح التعليمي): يحدد الملف المصدر الحقيقي والسطر ورسالة الخطأ، ويطلب تعديل الكود لإصلاح العطل بالكامل مع تحسين البنية ومنع تكراره دون كسر باقي المشروع."
 }`;
 
         // Fast Auto-Fallback Chain with strict 12s timeout per model
@@ -2445,6 +2536,17 @@
     $("btnStartBuild").addEventListener("click", startCloudBuild);
     $("btnRefreshRuns").addEventListener("click", loadRuns);
     $("btnRefreshReleases").addEventListener("click", loadReleases);
+    $("btnCleanupReleases").addEventListener("click", cleanupOldReleases);
+    $("btnStopMonitor").addEventListener("click", () => {
+      clearInterval(state.pollTimer);
+      clearInterval(state.clockTimer);
+      state.pollTimer = null;
+      clearActiveBuild();
+      $("liveSpinner").classList.remove("spin");
+      $("btnStartBuild").disabled = !state.zipFile;
+      $("liveBuildTitle").textContent = "تم إيقاف المتابعة";
+      toast("تم إيقاف متابعة هذه العملية — يمكنك بدء بناء جديد الآن");
+    });
     $("releaseSearch").addEventListener("input", renderReleases);
 
     $("btnLiveAiDiagnose").addEventListener("click", () => { if (state.lastFailedRunId) diagnoseRunWithAI(state.lastFailedRunId, state.lastFailedContext); });
