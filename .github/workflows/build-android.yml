@@ -333,9 +333,17 @@ jobs:
           HEAL_LOG="/tmp/android_work/ai_heal_summary.txt"
           rm -f "$HEAL_LOG"
 
+          cat << 'GROOVYEOF' > /tmp/android_work/hazma-maxerrs.gradle
+          allprojects {
+              tasks.withType(JavaCompile).configureEach {
+                  options.compilerArgs << "-Xmaxerrs" << "100"
+              }
+          }
+          GROOVYEOF
+
           MAX_ATTEMPTS=1
           if [ "$AI_AUTO_HEAL" = "true" ] && [ -n "${GEMINI_API_KEY:-}" ]; then
-            MAX_ATTEMPTS=3
+            MAX_ATTEMPTS=5
           elif [ "$AI_AUTO_HEAL" = "true" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
             echo "[Hazma AI] تم تفعيل الإصلاح التلقائي لكن GEMINI_API_KEY غير مضبوط في GitHub Secrets — سيتم البناء بدون إصلاح تلقائي."
           fi
@@ -346,14 +354,15 @@ jobs:
             echo "[Hazma] ===== محاولة البناء ${ATTEMPT}/${MAX_ATTEMPTS} ====="
             set +e
             set -o pipefail
+            GRADLE_EXTRA="--init-script /tmp/android_work/hazma-maxerrs.gradle --continue --no-daemon --stacktrace"
             if [ "$BUILD_TYPE" = "debug_apk" ]; then
-              $GRADLE_CMD assembleDebug --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
+              $GRADLE_CMD assembleDebug $GRADLE_EXTRA 2>&1 | tee "$LOG_FILE"
               G_EXIT=$?
             elif [ "$BUILD_TYPE" = "release_aab" ]; then
-              $GRADLE_CMD bundleRelease $LINT_EXCLUDES --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
+              $GRADLE_CMD bundleRelease $LINT_EXCLUDES $GRADLE_EXTRA 2>&1 | tee "$LOG_FILE"
               G_EXIT=$?
             else
-              $GRADLE_CMD assembleRelease $LINT_EXCLUDES --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
+              $GRADLE_CMD assembleRelease $LINT_EXCLUDES $GRADLE_EXTRA 2>&1 | tee "$LOG_FILE"
               G_EXIT=$?
             fi
             set -e
@@ -370,7 +379,7 @@ jobs:
 
             echo "[Hazma AI] فشل البناء — جاري تشغيل الإصلاح التلقائي بالذكاء الاصطناعي (جولة ${ATTEMPT})..."
             python3 - "$ATTEMPT" << 'PYEOF'
-          import os, re, sys, json, urllib.request, urllib.error
+          import os, re, sys, json, glob, urllib.request, urllib.error
 
           attempt = sys.argv[1]
           src_root = os.path.realpath("/tmp/android_work/src")
@@ -385,36 +394,96 @@ jobs:
           lines = log_text.splitlines()
           err_lines = [
               l for l in lines
-              if re.search(r"error:|FAILURE:|What went wrong|cannot find symbol|Unresolved reference|Execution failed|AAPT|Duplicate|incompatible types|method .* cannot be applied|package .* does not exist", l, re.I)
-          ][-50:]
-          err_snippet = "\n".join(err_lines) + "\n\n--- TAIL ---\n" + "\n".join(lines[-80:])
-          err_snippet = err_snippet[-9000:]
+              if re.search(r"error:|FAILURE:|What went wrong|cannot find symbol|symbol:|location:|Unresolved reference|Execution failed|AAPT|Duplicate|incompatible types|method .* cannot be applied|package .* does not exist|error inflating", l, re.I)
+          ][-120:]
+          err_snippet = "\n".join(err_lines) + "\n\n--- TAIL ---\n" + "\n".join(lines[-85:])
+          err_snippet = err_snippet[-14000:]
 
-          # Discover failing source files referenced in the compiler log
+          # Build index of all real source files (strictly excluding /build/ generated directories)
+          all_src_files = []
+          for root_dir, dirs, fnames in os.walk(src_root):
+              dirs[:] = [d for d in dirs if d not in ("build", ".gradle", ".git", "captures")]
+              for fn in fnames:
+                  if fn.endswith((".java", ".kt", ".xml", ".gradle", ".kts")):
+                      fp = os.path.realpath(os.path.join(root_dir, fn))
+                      rel = os.path.relpath(fp, src_root).replace("\\", "/")
+                      if "/build/" not in ("/" + rel):
+                          all_src_files.append((rel, fp))
+
+          def is_real_source(fp):
+              rp = os.path.realpath(fp)
+              if not (rp.startswith(src_root + os.sep) and os.path.isfile(rp)):
+                  return False
+              rel = "/" + os.path.relpath(rp, src_root).replace("\\", "/")
+              return "/build/" not in rel
+
+          def pascal_to_snake(name):
+              s1 = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
+              return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s1).lower()
+
+          target_files = []
+          def add_target(fp):
+              rp = os.path.realpath(fp)
+              if is_real_source(rp) and rp not in target_files:
+                  target_files.append(rp)
+
+          # 1) Direct real source paths & generated ViewBinding -> real layout XML + Activity/Fragment mapping
           path_pat = re.compile(r"(/tmp/android_work/src/[^\s:()\"']+\.(?:java|kt|xml|gradle|kts))")
-          found_paths = []
           for m in path_pat.findall(log_text):
-              rp = os.path.realpath(m)
-              if rp.startswith(src_root + os.sep) and os.path.isfile(rp) and rp not in found_paths:
-                  found_paths.append(rp)
+              if "/build/" in m:
+                  # Map generated ViewBinding class (e.g. ActivityShopBinding.java -> activity_shop.xml)
+                  bm = re.search(r"/([A-Za-z0-9_]+)Binding\.java$", m)
+                  if bm:
+                      base_name = bm.group(1)
+                      xml_name = pascal_to_snake(base_name) + ".xml"
+                      for rel, fp in all_src_files:
+                          if rel.endswith("/" + xml_name) or rel == xml_name:
+                              add_target(fp)
+                      # Also check generated binding file snippet for clues (read-only context, never edited)
+                      if os.path.isfile(m):
+                          gen_txt = open(m, "r", encoding="utf-8", errors="ignore").read()
+                          for cm in re.findall(r"import\s+(com\.[A-Za-z0-9_.]+);", gen_txt):
+                              cls_simple = cm.split(".")[-1]
+                              for rel, fp in all_src_files:
+                                  if rel.endswith("/" + cls_simple + ".java") or rel.endswith("/" + cls_simple + ".kt"):
+                                      add_target(fp)
+              else:
+                  add_target(m)
 
-          # Also check relative paths like app/src/main/...
+          # 2) Relative paths like app/src/main/...
           rel_pat = re.compile(r"(?:^|\s)((?:app/)?src/[^\s:()\"']+\.(?:java|kt|xml))")
           for m in rel_pat.findall(log_text):
-              cand = os.path.realpath(os.path.join(src_root, m))
-              if cand.startswith(src_root + os.sep) and os.path.isfile(cand) and cand not in found_paths:
-                  found_paths.append(cand)
+              add_target(os.path.join(src_root, m))
 
-          target_files = found_paths[:3]
+          # 3) Missing symbol/class/method search (e.g. "location: class MotionHelper", "symbol: class ParticleFieldView")
+          sym_names = set()
+          for sm in re.findall(r"(?:symbol|location):\s*(?:class|variable|method)\s+([A-Z][A-Za-z0-9_]+)", log_text):
+              sym_names.add(sm)
+          for sm in re.findall(r"([A-Za-z0-9_]+)\.(?:java|kt|xml):\d+", log_text):
+              if sm.endswith("Binding"):
+                  xml_name = pascal_to_snake(sm[:-7]) + ".xml"
+                  for rel, fp in all_src_files:
+                      if rel.endswith("/" + xml_name):
+                          add_target(fp)
+              else:
+                  sym_names.add(sm)
+
+          for sym in sym_names:
+              for rel, fp in all_src_files:
+                  fn = os.path.basename(rel)
+                  if fn in (sym + ".java", sym + ".kt", sym + ".xml"):
+                      add_target(fp)
+
+          target_files = target_files[:10]
           if not target_files:
-              print("[Hazma AI] لم يتم العثور على ملفات كود محددة في سجل الخطأ للإصلاح التلقائي.")
+              print("[Hazma AI] لم يتم العثور على ملفات كود مصدرية محددة في سجل الخطأ للإصلاح التلقائي.")
               sys.exit(3)
 
           files_context = []
           for fp in target_files:
-              rel = os.path.relpath(fp, src_root)
+              rel = os.path.relpath(fp, src_root).replace("\\", "/")
               content = open(fp, "r", encoding="utf-8", errors="ignore").read()
-              if len(content) > 38000:
+              if len(content) > 42000:
                   print(f"[Hazma AI] Skipping oversized file {rel} ({len(content)} chars)")
                   continue
               files_context.append((rel, fp, content))
@@ -423,22 +492,30 @@ jobs:
               print("[Hazma AI] الملفات المتأثرة كبيرة جداً للتعديل التلقائي.")
               sys.exit(3)
 
+          # Provide compact project file list so Gemini knows every real class/view/layout in the repo
+          proj_index = "\n".join(rel for rel, _ in all_src_files if "/res/drawable" not in rel and "/res/mipmap" not in rel)[:6000]
+
           prompt_parts = [
-              "You are an expert Android (Java/Kotlin/XML/Gradle) build-repair engineer.",
-              "Fix the exact compilation error(s) shown in the Gradle log below.",
+              "You are an expert Android (Java/Kotlin/XML/ViewBinding/Gradle) build-repair engineer.",
+              "Fix ALL compilation errors shown in the Gradle log below at their true source files.",
               "Return ONLY valid JSON with this exact schema:",
               '{"summary_ar": "جملة عربية مختصرة تصف ما تم إصلاحه", "files": [{"path": "relative/path/from/project/root", "content": "COMPLETE fixed file content"}]}',
-              "Rules:",
-              "1) Keep ALL existing functionality, imports, package names, and unrelated methods intact.",
-              "2) Return the COMPLETE updated content for each modified file (no placeholders, no ellipsis, no truncation).",
-              "3) Only modify files from the provided list.",
+              "Strict Rules:",
+              "1) NEVER try to edit generated files under build/. Always fix the real XML layout or Java/Kotlin source file.",
+              "2) If a layout XML references a nonexistent or misspelled custom View class (causing ViewBinding cannot find symbol), replace it with the exact real class path from PROJECT FILE INDEX below (or a standard Android View if absent).",
+              "3) Keep ALL existing functionality, imports, package names, and unrelated methods intact.",
+              "4) Return the COMPLETE updated content for each modified file (zero placeholders, zero ellipsis, zero truncation).",
+              "5) Only output files from the provided EDITABLE FILES list.",
+              "",
+              "=== PROJECT FILE INDEX (REAL CLASSES & LAYOUTS) ===",
+              proj_index,
               "",
               "=== GRADLE ERROR LOG ===",
               err_snippet,
               ""
           ]
           for rel, _, content in files_context:
-              prompt_parts.append(f"=== FILE: {rel} ===")
+              prompt_parts.append(f"=== EDITABLE FILE: {rel} ===")
               prompt_parts.append(content)
               prompt_parts.append("")
 
@@ -455,7 +532,7 @@ jobs:
               }).encode("utf-8")
               req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
               try:
-                  with urllib.request.urlopen(req, timeout=40) as resp:
+                  with urllib.request.urlopen(req, timeout=60) as resp:
                       resp_json = json.loads(resp.read().decode("utf-8"))
                       used_model = model_id
                       break
@@ -703,3 +780,67 @@ jobs:
           gh release create "${RELEASE_TAG}" "${FINAL_ARTIFACT}" \
             --title "${APP_DISPLAY_NAME} v${VERSION_NAME}" \
             --notes "${NOTES}"
+
+          # Auto-Retention: Keep only the latest 2 releases for this app & delete older ones + tags
+          python3 - << 'PYEOF'
+          import json, os, re, subprocess
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "")
+          app_id = os.environ.get("APP_ID", "").strip()
+          app_slug = os.environ.get("APP_SLUG", "").strip()
+          if not repo:
+              raise SystemExit(0)
+
+          res = subprocess.run(
+              ["gh", "api", f"/repos/{repo}/releases?per_page=100", "--paginate"],
+              capture_output=True, text=True
+          )
+          if res.returncode != 0 or not res.stdout.strip():
+              raise SystemExit(0)
+
+          # --paginate may emit concatenated JSON arrays; merge cleanly
+          raw_txt = res.stdout.strip()
+          releases = []
+          dec = json.JSONDecoder()
+          idx = 0
+          while idx < len(raw_txt):
+              while idx < len(raw_txt) and raw_txt[idx].isspace():
+                  idx += 1
+              if idx >= len(raw_txt):
+                  break
+              obj, idx = dec.raw_decode(raw_txt, idx)
+              if isinstance(obj, list):
+                  releases.extend(obj)
+
+          matched = []
+          for r in releases:
+              body = r.get("body") or ""
+              tag = r.get("tag_name") or ""
+              meta = {}
+              m = re.search(r"<!--\s*HAZMA_META:(\{[\s\S]*?\})\s*-->", body)
+              if m:
+                  try:
+                      meta = json.loads(m.group(1))
+                  except Exception:
+                      pass
+              r_app_id = (meta.get("appId") or "").strip()
+              r_slug = (meta.get("appSlug") or "").strip()
+              same_app = False
+              if app_id and r_app_id and r_app_id == app_id:
+                  same_app = True
+              elif app_slug and r_slug and r_slug.lower() == app_slug.lower():
+                  same_app = True
+              elif app_slug and tag.lower().startswith(app_slug.lower() + "-v"):
+                  same_app = True
+              if same_app:
+                  matched.append(r)
+
+          matched.sort(key=lambda x: x.get("published_at") or x.get("created_at") or "", reverse=True)
+          to_delete = matched[2:]
+          for old in to_delete:
+              tag = old.get("tag_name")
+              if tag:
+                  print(f"[Hazma Retention] Deleting old release: {tag}")
+                  subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)
+          print(f"[Hazma Retention] Kept latest {min(2, len(matched))} releases for {app_slug or app_id}; removed {len(to_delete)}.")
+          PYEOF
