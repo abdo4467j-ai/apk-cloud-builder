@@ -1,23 +1,18 @@
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
-> Task :app:mergeReleaseJavaResource
-> Task :app:processReleaseResources
-> Task :app:mergeExtDexRelease
-
-> Task :app:compileReleaseJavaWithJavac
-/tmp/android_work/src/app/src/main/java/com/bay/qayd/ui/SettingsActivity.java:593: error: cannot find symbol
-                + "• رمز الجهاز: " + subManager.getDeviceCode();
-                                               ^
-  symbol:   method getDeviceCode()
-  location: variable subManager of type SubscriptionManager
+/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/profile/ProfileActivity.java:344: error: local variables referenced from a lambda expression must be final or effectively final
+                        binding.tvProfileCompanionName.setText(cm.getName());
+                                                               ^
+/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/profile/ProfileActivity.java:396: error: local variables referenced from a lambda expression must be final or effectively final
+                cm.setSkinIndex(idx);
+                ^
+/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/profile/ProfileActivity.java:416: error: local variables referenced from a lambda expression must be final or effectively final
+                cm.setPersonalityIndex(idx);
+                ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-1 error
+8 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798464418468.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798531853009.json
 
 FAILURE: Build failed with an exception.
 
@@ -140,8 +135,13 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:40)
 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:29)
 	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
-	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$1(BuildCacheStep.java:75)
-	at org.gradle.internal.Either$Right.fold(Either.java:175)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeAndStoreInCache(BuildCacheStep.java:145)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$4(BuildCacheStep.java:101)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$5(BuildCacheStep.java:101)
+	at org.gradle.internal.Try$Success.map(Try.java:175)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithCache(BuildCacheStep.java:85)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$0(BuildCacheStep.java:74)
+	at org.gradle.internal.Either$Left.fold(Either.java:115)
 	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:73)
 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:48)
@@ -216,5 +216,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 20s
-34 actionable tasks: 34 executed
+BUILD FAILED in 24s
+31 actionable tasks: 25 executed, 6 from cache
