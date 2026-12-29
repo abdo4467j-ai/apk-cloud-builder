@@ -1,18 +1,18 @@
-                                  ^
-  symbol:   method countCompletedItems()
-  location: variable db of type AppDatabaseHelper
-/tmp/android_work/src/app/src/main/java/com/bay/manga/ui/notifications/NotificationsActivity.java:74: error: method getNotifications in class EconomyManager cannot be applied to given types;
-        List<EconomyManager.NotificationItem> list = EconomyManager.getInstance().getNotifications(activeFilter);
-                                                                                 ^
-  required: no arguments
-  found:    String
-  reason: actual and formal argument lists differ in length
-Note: Some input files use or override a deprecated API.
-Note: Recompile with -Xlint:deprecation for details.
-4 errors
+  location: package com.bay.manga.ui.motion
+/tmp/android_work/src/app/build/generated/data_binding_base_class_source_out/release/out/com/bay/manga/databinding/ActivityShopBinding.java:60: error: cannot find symbol
+  public final AmbientParticlesView shopParticles;
+               ^
+  symbol:   class AmbientParticlesView
+  location: class ActivityShopBinding
+/tmp/android_work/src/app/build/generated/data_binding_base_class_source_out/release/out/com/bay/manga/databinding/ActivityShopBinding.java:98: error: cannot find symbol
+      @NonNull AmbientParticlesView shopParticles, @NonNull ScrollView shopScroll,
+               ^
+  symbol:   class AmbientParticlesView
+  location: class ActivityShopBinding
+3 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798487832147.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798532602269.json
 
 FAILURE: Build failed with an exception.
 
@@ -216,5 +216,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 30s
-31 actionable tasks: 25 executed, 6 from cache
+BUILD FAILED in 18s
+31 actionable tasks: 24 executed, 7 from cache
