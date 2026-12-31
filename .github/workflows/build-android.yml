@@ -378,6 +378,7 @@ jobs:
             fi
 
             echo "[Hazma AI] فشل البناء — جاري تشغيل الإصلاح التلقائي بالذكاء الاصطناعي (جولة ${ATTEMPT})..."
+            set +e
             python3 - "$ATTEMPT" << 'PYEOF'
           import os, re, sys, json, glob, urllib.request, urllib.error
 
@@ -573,6 +574,7 @@ jobs:
               hf.write(line_msg + "\n")
           PYEOF
             HEAL_EXIT=$?
+            set -e
             if [ "$HEAL_EXIT" -ne 0 ]; then
               echo "::error::تعذّر الإصلاح التلقائي (رمز ${HEAL_EXIT}) — سيتم حفظ سجل Gradle للتشخيص."
               exit "$G_EXIT"
@@ -614,6 +616,9 @@ jobs:
           KEYSTORE_MASTER_SECRET: ${{ secrets.KEYSTORE_MASTER_SECRET }}
         run: |
           set -euo pipefail
+          SIGN_LOG="/tmp/android_work/signing.log"
+          rm -f "$SIGN_LOG"
+          exec > >(tee -a "$SIGN_LOG") 2>&1
           BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
           ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
           APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
@@ -638,14 +643,28 @@ jobs:
           # 1. Custom uploaded keystore takes priority — AND auto-saves encrypted for all future automatic builds!
           if [ "$SIGNING_MODE" = "custom" ] && [ -f /tmp/android_work/custom_keystore.jks ]; then
             KS_FILE="/tmp/android_work/custom_keystore.jks"
-            KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/custom_signing.json)
-            STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/custom_signing.json)
-            KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/custom_signing.json)
+            KEY_ALIAS=$(jq -r '.keyAlias // ""' /tmp/android_work/custom_signing.json)
+            STORE_PASS=$(jq -r '.storePassword // ""' /tmp/android_work/custom_signing.json)
+            KEY_PASS=$(jq -r '.keyPassword // ""' /tmp/android_work/custom_signing.json)
+            if [ -z "$KEY_PASS" ]; then
+              KEY_PASS="$STORE_PASS"
+            fi
+            if [ -z "$KEY_ALIAS" ]; then
+              KEY_ALIAS=$(keytool -list -keystore "$KS_FILE" -storepass "$STORE_PASS" 2>/dev/null | awk -F',' '/PrivateKeyEntry/{print $1; exit}' | xargs || true)
+            fi
+            echo "[Hazma Signing] Custom keystore alias='${KEY_ALIAS}'"
+            if ! keytool -list -keystore "$KS_FILE" -alias "$KEY_ALIAS" -storepass "$STORE_PASS" >/dev/null 2>&1; then
+              echo "::error::فشل فتح ملف Keystore المخصص — تأكد من صحة Key Alias و Store Password."
+              exit 1
+            fi
+            # Write normalized signing.json with resolved alias/pass before encrypting
+            jq -n --arg a "$KEY_ALIAS" --arg sp "$STORE_PASS" --arg kp "$KEY_PASS" \
+              '{keyAlias:$a, storePassword:$sp, keyPassword:$kp}' > /tmp/android_work/custom_signing_norm.json
             if [ -n "${KEYSTORE_MASTER_SECRET:-}" ]; then
               openssl enc -e -aes-256-cbc -pbkdf2 -iter 100000 -salt \
                 -in "$KS_FILE" -out "$ENC_KS" -pass "pass:${KEYSTORE_MASTER_SECRET}"
               openssl enc -e -aes-256-cbc -pbkdf2 -iter 100000 -salt \
-                -in /tmp/android_work/custom_signing.json -out "$ENC_META" -pass "pass:${KEYSTORE_MASTER_SECRET}"
+                -in /tmp/android_work/custom_signing_norm.json -out "$ENC_META" -pass "pass:${KEYSTORE_MASTER_SECRET}"
               echo "NEW_KEYSTORE_PATH=${ENC_KS}" >> "$GITHUB_ENV"
               echo "NEW_META_PATH=${ENC_META}" >> "$GITHUB_ENV"
               SIGNING_STATUS="مفتاحك المخصص محفوظ ومشفّر تلقائياً للتحديثات القادمة"
@@ -673,9 +692,10 @@ jobs:
               if [ -f "$ENC_META" ]; then
                 openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
                   -in "$ENC_META" -out /tmp/android_work/app_persistent.meta.json -pass "pass:${KEYSTORE_MASTER_SECRET}"
-                KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/app_persistent.meta.json)
-                STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/app_persistent.meta.json)
-                KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/app_persistent.meta.json)
+                KEY_ALIAS=$(jq -r '.keyAlias // ""' /tmp/android_work/app_persistent.meta.json)
+                STORE_PASS=$(jq -r '.storePassword // ""' /tmp/android_work/app_persistent.meta.json)
+                KEY_PASS=$(jq -r '.keyPassword // ""' /tmp/android_work/app_persistent.meta.json)
+                [ -z "$KEY_PASS" ] && KEY_PASS="$STORE_PASS"
                 SIGNING_STATUS="مفتاحك المخصص الدائم (تحديث مباشر تلقائي)"
                 echo "[Hazma] Reused saved custom keystore + metadata for ${APP_ID}"
               else
@@ -749,13 +769,22 @@ jobs:
             git add "${NEW_META_PATH}"
             CHANGED=1
           fi
-          if [ -f "/tmp/android_work/gradle.log" ] && [ -z "${FINAL_ARTIFACT:-}" ]; then
+          if [ -z "${FINAL_ARTIFACT:-}" ]; then
             mkdir -p logs
-            tail -n 220 /tmp/android_work/gradle.log > "logs/run-${GITHUB_RUN_ID}.txt"
-            # Keep only the 6 most recent failure logs so the repo stays lightweight
-            ls -1t logs/run-*.txt 2>/dev/null | tail -n +7 | xargs -r git rm -f --ignore-unmatch >/dev/null 2>&1 || true
-            git add "logs/run-${GITHUB_RUN_ID}.txt"
-            CHANGED=1
+            if [ -f "/tmp/android_work/signing.log" ]; then
+              {
+                echo "=== HAZMA SIGNING STEP FAILED (Gradle succeeded) ==="
+                tail -n 150 /tmp/android_work/signing.log
+              } > "logs/run-${GITHUB_RUN_ID}.txt"
+              ls -1t logs/run-*.txt 2>/dev/null | tail -n +7 | xargs -r git rm -f --ignore-unmatch >/dev/null 2>&1 || true
+              git add "logs/run-${GITHUB_RUN_ID}.txt"
+              CHANGED=1
+            elif [ -f "/tmp/android_work/gradle.log" ]; then
+              tail -n 260 /tmp/android_work/gradle.log > "logs/run-${GITHUB_RUN_ID}.txt"
+              ls -1t logs/run-*.txt 2>/dev/null | tail -n +7 | xargs -r git rm -f --ignore-unmatch >/dev/null 2>&1 || true
+              git add "logs/run-${GITHUB_RUN_ID}.txt"
+              CHANGED=1
+            fi
           fi
 
           if [ "$CHANGED" = "1" ] && ! git diff --cached --quiet; then
