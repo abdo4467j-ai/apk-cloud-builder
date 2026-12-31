@@ -630,13 +630,29 @@ jobs:
           FINAL_NAME="${APP_SLUG}-v${VERSION_NAME}.${RAW_EXT}"
           echo "FINAL_FILE_NAME=${FINAL_NAME}" >> "$GITHUB_ENV"
 
-          # 1. Custom uploaded keystore takes priority
+          mkdir -p keystores
+          SAFE_ID=$(echo "$APP_ID" | tr -cd 'A-Za-z0-9._-')
+          ENC_KS="keystores/${SAFE_ID}.jks.enc"
+          ENC_META="keystores/${SAFE_ID}.meta.enc"
+
+          # 1. Custom uploaded keystore takes priority — AND auto-saves encrypted for all future automatic builds!
           if [ "$SIGNING_MODE" = "custom" ] && [ -f /tmp/android_work/custom_keystore.jks ]; then
             KS_FILE="/tmp/android_work/custom_keystore.jks"
             KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/custom_signing.json)
             STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/custom_signing.json)
             KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/custom_signing.json)
-            SIGNING_STATUS="مفتاح مخصص مرفوع يدوياً"
+            if [ -n "${KEYSTORE_MASTER_SECRET:-}" ]; then
+              openssl enc -e -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+                -in "$KS_FILE" -out "$ENC_KS" -pass "pass:${KEYSTORE_MASTER_SECRET}"
+              openssl enc -e -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+                -in /tmp/android_work/custom_signing.json -out "$ENC_META" -pass "pass:${KEYSTORE_MASTER_SECRET}"
+              echo "NEW_KEYSTORE_PATH=${ENC_KS}" >> "$GITHUB_ENV"
+              echo "NEW_META_PATH=${ENC_META}" >> "$GITHUB_ENV"
+              SIGNING_STATUS="مفتاحك المخصص محفوظ ومشفّر تلقائياً للتحديثات القادمة"
+              echo "[Hazma] Saved & encrypted custom keystore + metadata for ${APP_ID}"
+            else
+              SIGNING_STATUS="مفتاح مخصص مرفوع يدوياً (أضف KEYSTORE_MASTER_SECRET لحفظه تلقائياً)"
+            fi
           # 2. If project already self-signed via its own build.gradle signingConfig (e.g. embedded client .jks)
           elif [ "$HAS_RELEASE_SIGNING_CFG" = "true" ] && [ "$RAW_EXT" = "apk" ] && "$APKSIGNER" verify /tmp/android_work/raw_artifact >/dev/null 2>&1; then
             cp /tmp/android_work/raw_artifact "/tmp/android_work/${FINAL_NAME}"
@@ -644,11 +660,8 @@ jobs:
             echo "SIGNING_STATUS=توقيع المشروع المدمج (محفوظ)" >> "$GITHUB_ENV"
             echo "[Hazma] Preserved project's own embedded release signature."
             exit 0
-          # 3. Automatic Persistent Per-App Encrypted Keystore (keystores/<APP_ID>.jks.enc)
+          # 3. Automatic Persistent Per-App Encrypted Keystore (keystores/<APP_ID>.jks.enc + optional custom .meta.enc)
           else
-            mkdir -p keystores
-            SAFE_ID=$(echo "$APP_ID" | tr -cd 'A-Za-z0-9._-')
-            ENC_KS="keystores/${SAFE_ID}.jks.enc"
             KS_FILE="/tmp/android_work/app_persistent.jks"
             KEY_ALIAS="hazma_release"
             STORE_PASS="Hazma_${SAFE_ID}_Key#2026"
@@ -657,8 +670,18 @@ jobs:
             if [ -n "${KEYSTORE_MASTER_SECRET:-}" ] && [ -f "$ENC_KS" ]; then
               openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
                 -in "$ENC_KS" -out "$KS_FILE" -pass "pass:${KEYSTORE_MASTER_SECRET}"
-              SIGNING_STATUS="توقيع دائم متطابق (تحديث مباشر)"
-              echo "[Hazma] Reused existing persistent keystore for ${APP_ID}"
+              if [ -f "$ENC_META" ]; then
+                openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
+                  -in "$ENC_META" -out /tmp/android_work/app_persistent.meta.json -pass "pass:${KEYSTORE_MASTER_SECRET}"
+                KEY_ALIAS=$(jq -r '.keyAlias' /tmp/android_work/app_persistent.meta.json)
+                STORE_PASS=$(jq -r '.storePassword' /tmp/android_work/app_persistent.meta.json)
+                KEY_PASS=$(jq -r '.keyPassword' /tmp/android_work/app_persistent.meta.json)
+                SIGNING_STATUS="مفتاحك المخصص الدائم (تحديث مباشر تلقائي)"
+                echo "[Hazma] Reused saved custom keystore + metadata for ${APP_ID}"
+              else
+                SIGNING_STATUS="توقيع دائم متطابق (تحديث مباشر)"
+                echo "[Hazma] Reused existing persistent keystore for ${APP_ID}"
+              fi
             elif [ -n "${KEYSTORE_MASTER_SECRET:-}" ]; then
               keytool -genkeypair -v \
                 -keystore "$KS_FILE" \
@@ -720,6 +743,10 @@ jobs:
           fi
           if [ -n "${NEW_KEYSTORE_PATH:-}" ] && [ -f "${NEW_KEYSTORE_PATH}" ]; then
             git add "${NEW_KEYSTORE_PATH}"
+            CHANGED=1
+          fi
+          if [ -n "${NEW_META_PATH:-}" ] && [ -f "${NEW_META_PATH}" ]; then
+            git add "${NEW_META_PATH}"
             CHANGED=1
           fi
           if [ -f "/tmp/android_work/gradle.log" ] && [ -z "${FINAL_ARTIFACT:-}" ]; then
