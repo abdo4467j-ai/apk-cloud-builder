@@ -1,9 +1,32 @@
-Note: Some input files use or override a deprecated API.
-Note: Recompile with -Xlint:deprecation for details.
-2 errors
-
-> Task :app:compileReleaseJavaWithJavac FAILED
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:dataBindingMergeDependencyArtifactsRelease
+> Task :app:generateReleaseResValues
+> Task :app:generateReleaseResources
+> Task :app:processReleaseGoogleServices
+> Task :app:packageReleaseResources
+> Task :app:javaPreCompileRelease
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:checkReleaseAarMetadata
+> Task :app:parseReleaseLocalResources
+> Task :app:mergeReleaseResources
+> Task :app:processReleaseMainManifest
+> Task :app:dataBindingGenBaseClassesRelease
+> Task :app:processReleaseManifest
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
 > Task :app:mergeReleaseArtProfile
+> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
@@ -15,9 +38,23 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :app:sdkReleaseDependencyData
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
-> Task :app:optimizeReleaseResources
+> Task :app:processReleaseResources
 > Task :app:mergeReleaseJavaResource
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798722951672.json
+
+> Task :app:compileReleaseJavaWithJavac
+/tmp/android_work/src/app/src/main/java/com/bay/chat/util/AiModelDownloadManager.java:229: error: cannot find symbol
+                    client.deferredInstallModules(segmenter);
+                          ^
+  symbol:   method deferredInstallModules(SubjectSegmenter)
+  location: variable client of type ModuleInstallClient
+
+> Task :app:mergeExtDexRelease
+
+> Task :app:compileReleaseJavaWithJavac FAILED
+1 error
+
+> Task :app:optimizeReleaseResources
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798736356438.json
 
 FAILURE: Build failed with an exception.
 
@@ -216,5 +253,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 40s
-37 actionable tasks: 37 executed
+BUILD FAILED in 23s
+34 actionable tasks: 34 executed
