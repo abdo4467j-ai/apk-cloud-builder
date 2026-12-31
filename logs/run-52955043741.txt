@@ -216,5 +216,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 12s
-31 actionable tasks: 1 executed, 30 up-to-date
+BUILD FAILED in 22s
+34 actionable tasks: 34 executed
