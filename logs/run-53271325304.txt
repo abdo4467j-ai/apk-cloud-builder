@@ -1,63 +1,63 @@
-> Task :app:processReleaseManifestForPackage UP-TO-DATE
-> Task :app:processReleaseResources UP-TO-DATE
-
-> Task :app:compileReleaseJavaWithJavac
-/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/RelayManager.java:1177: error: cannot find symbol
-                        notifyEvent(RelayEvent.messagesChanged(peerKey));
-                                                               ^
-  symbol:   variable peerKey
-  location: class RelayManager
-/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/RelayManager.java:1177: error: cannot find symbol
-                        notifyEvent(RelayEvent.messagesChanged(peerKey));
-                                    ^
-  symbol:   variable RelayEvent
-  location: class RelayManager
-/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/RelayManager.java:1616: error: cannot find symbol
-            notifyEvent(RelayEvent.messagesChanged(peerBayId));
-                        ^
-  symbol:   variable RelayEvent
-  location: class RelayManager
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/ChatActivity.java:995: error: invalid method reference
-        b.chatDropAiSummary.setOnClickListener(v -> closeChatDropdown(this::summarizeRecentMessagesWithAi));
-                                                                      ^
-  cannot find symbol
-    symbol:   method summarizeRecentMessagesWithAi()
-    location: class ChatActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/ChatActivity.java:996: error: invalid method reference
-        b.chatDropSendLocation.setOnClickListener(v -> closeChatDropdown(this::showShareLocationDialog));
-                                                                         ^
-  cannot find symbol
-    symbol:   method showShareLocationDialog()
-    location: class ChatActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/ChatActivity.java:997: error: invalid method reference
-        b.chatDropCreatePoll.setOnClickListener(v -> closeChatDropdown(this::showCreatePollDialog));
-                                                                       ^
-  cannot find symbol
-    symbol:   method showCreatePollDialog()
-    location: class ChatActivity
-Note: /tmp/android_work/src/app/src/main/java/com/bay/chat/view/PhotoMarkupCanvasView.java uses or overrides a deprecated API.
+            mgr.setPreset(selectedPreset[0]);
+               ^
+  symbol:   method setPreset(int)
+  location: variable mgr of type FocusModeManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/FocusModeDialog.java:187: error: cannot find symbol
+            mgr.setCustomMessage(etCustom.getText().toString().trim());
+               ^
+  symbol:   method setCustomMessage(String)
+  location: variable mgr of type FocusModeManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/FocusModeDialog.java:190: error: cannot find symbol
+            Toast.makeText(act, mgr.isActive() ? "تم تفعيل " + mgr.getPresetLabel() + " ✓" : "تم إيقاف وضع التركيز", Toast.LENGTH_SHORT).show();
+                                   ^
+  symbol:   method isActive()
+  location: variable mgr of type FocusModeManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/FocusModeDialog.java:270: error: cannot find symbol
+        BottomSheetDialog dlg = BayModal.showCustomSheet(act, content);
+                                        ^
+  symbol:   method showCustomSheet(Activity,LinearLayout)
+  location: class BayModal
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/FocusModeDialog.java:273: error: cannot find symbol
+            mgr.setVipIds(selected);
+               ^
+  symbol:   method setVipIds(Set<String>)
+  location: variable mgr of type FocusModeManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/NearbyChatDialog.java:222: error: cannot find symbol
+            List<WifiP2pDevice> list = mgr.getDiscoveredPeers();
+                                          ^
+  symbol:   method getDiscoveredPeers()
+  location: variable mgr of type NearbyOfflineManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/NearbyChatDialog.java:268: error: cannot find symbol
+        mgr.setListener(new NearbyOfflineManager.Listener() {
+                                                ^
+  symbol:   class Listener
+  location: class NearbyOfflineManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/NearbyChatDialog.java:269: error: method does not override or implement a method from a supertype
+            @Override public void onPeersChanged(List<WifiP2pDevice> peers) {
+            ^
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/NearbyChatDialog.java:277: error: method does not override or implement a method from a supertype
+            @Override public void onStatusChanged(String status, boolean connected) {
+            ^
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/NearbyChatDialog.java:287: error: method does not override or implement a method from a supertype
+            @Override public void onMessageReceived(String peerBayId, String senderName, String preview) {
+            ^
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/NearbyChatDialog.java:311: error: cannot find symbol
+        BottomSheetDialog dlg = BayModal.showCustomSheet(act, content);
+                                        ^
+  symbol:   method showCustomSheet(Activity,LinearLayout)
+  location: class BayModal
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/ReminderSetupDialog.java:266: error: cannot find symbol
+        com.google.android.material.bottomsheet.BottomSheetDialog dlg = BayModal.showCustomSheet(act, content);
+                                                                                ^
+  symbol:   method showCustomSheet(Activity,LinearLayout)
+  location: class BayModal
+Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-6 errors
+17 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
-> Task :app:desugarReleaseFileDependencies UP-TO-DATE
-> Task :app:mergeReleaseStartupProfile UP-TO-DATE
-> Task :app:mergeExtDexRelease UP-TO-DATE
-> Task :app:mergeReleaseArtProfile UP-TO-DATE
-> Task :app:mergeReleaseShaders UP-TO-DATE
-> Task :app:compileReleaseShaders NO-SOURCE
-> Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets UP-TO-DATE
-> Task :app:compressReleaseAssets UP-TO-DATE
-> Task :app:extractReleaseVersionControlInfo UP-TO-DATE
-> Task :app:processReleaseJavaRes NO-SOURCE
-> Task :app:mergeReleaseJavaResource UP-TO-DATE
-> Task :app:optimizeReleaseResources UP-TO-DATE
-> Task :app:collectReleaseDependencies UP-TO-DATE
-> Task :app:sdkReleaseDependencyData UP-TO-DATE
-> Task :app:writeReleaseAppMetadata UP-TO-DATE
-> Task :app:writeReleaseSigningConfigVersions UP-TO-DATE
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798789042934.json
+> Task :app:optimizeReleaseResources
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798877976462.json
 
 FAILURE: Build failed with an exception.
 
@@ -256,5 +256,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 15s
-37 actionable tasks: 1 executed, 36 up-to-date
+BUILD FAILED in 28s
+37 actionable tasks: 37 executed
