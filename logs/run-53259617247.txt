@@ -1,63 +1,63 @@
-  symbol:   method bindPollCard(TextView,MessageItem,boolean)
-  location: class MessagesAdapter
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/MessagesAdapter.java:1305: error: cannot find symbol
-            bindLinkPreviewCard(tvText, firstUrl, m.id, isSent);
-            ^
-  symbol:   method bindLinkPreviewCard(TextView,String,String,boolean)
-  location: class MessagesAdapter
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/SettingsActivity.java:170: error: cannot find symbol
-        setupSupportAndSuperAdminSection();
-        ^
-  symbol:   method setupSupportAndSuperAdminSection()
-  location: class SettingsActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/SettingsActivity.java:262: error: cannot find symbol
-        b.tvSubBubbleColor.setText(getColorNameForHex(prefs.getBubbleColorHex()));
-                                   ^
-  symbol:   method getColorNameForHex(String)
-  location: class SettingsActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/SettingsActivity.java:497: error: cannot find symbol
-        b.btnPickPrimaryColor.setOnClickListener(v -> showVisualPrimaryColorPicker());
-                                                      ^
-  symbol:   method showVisualPrimaryColorPicker()
-  location: class SettingsActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/SettingsActivity.java:498: error: cannot find symbol
-        b.btnPickBubbleColor.setOnClickListener(v -> showVisualBubbleColorPicker());
-                                                     ^
-  symbol:   method showVisualBubbleColorPicker()
-  location: class SettingsActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/SettingsActivity.java:499: error: cannot find symbol
-        b.btnPickWallpaper.setOnClickListener(v -> showWallpaperPicker());
-                                                   ^
-  symbol:   method showWallpaperPicker()
-  location: class SettingsActivity
-/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/SettingsActivity.java:725: error: cannot find symbol
-                long newSize = db.calculateLocalStorageBytes();
-                               ^
-  symbol:   variable db
-  location: class SettingsActivity
-Note: /tmp/android_work/src/app/src/main/java/com/bay/chat/view/PhotoMarkupCanvasView.java uses or overrides a deprecated API.
-Note: Recompile with -Xlint:deprecation for details.
-16 errors
-
-> Task :app:compileReleaseJavaWithJavac FAILED
-> Task :app:desugarReleaseFileDependencies UP-TO-DATE
-> Task :app:mergeReleaseStartupProfile UP-TO-DATE
-> Task :app:mergeExtDexRelease UP-TO-DATE
-> Task :app:mergeReleaseArtProfile UP-TO-DATE
-> Task :app:mergeReleaseShaders UP-TO-DATE
+> Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets UP-TO-DATE
-> Task :app:compressReleaseAssets UP-TO-DATE
-> Task :app:extractReleaseVersionControlInfo UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
 > Task :app:processReleaseJavaRes NO-SOURCE
-> Task :app:mergeReleaseJavaResource UP-TO-DATE
-> Task :app:optimizeReleaseResources UP-TO-DATE
-> Task :app:collectReleaseDependencies UP-TO-DATE
-> Task :app:sdkReleaseDependencyData UP-TO-DATE
-> Task :app:writeReleaseAppMetadata UP-TO-DATE
-> Task :app:writeReleaseSigningConfigVersions UP-TO-DATE
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798788562392.json
+> Task :app:collectReleaseDependencies
+> Task :app:processReleaseResources
+> Task :app:sdkReleaseDependencyData
+> Task :app:mergeReleaseJavaResource
+> Task :app:mergeExtDexRelease
+
+> Task :app:compileReleaseJavaWithJavac
+/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/NearbyOfflineManager.java:461: error: local variables referenced from a lambda expression must be final or effectively final
+                mainHandler.post(() -> listener.onMessageReceived(senderBayId, c.getDisplayName(), c.lastMessage));
+                                                                               ^
+/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/NearbyOfflineManager.java:461: error: local variables referenced from a lambda expression must be final or effectively final
+                mainHandler.post(() -> listener.onMessageReceived(senderBayId, c.getDisplayName(), c.lastMessage));
+                                                                                                   ^
+/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/RelayManager.java:1452: error: cannot find symbol
+        networkExec.execute(() -> {
+        ^
+  symbol:   variable networkExec
+  location: class RelayManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/relay/RelayManager.java:1478: error: cannot find symbol
+        networkExec.execute(() -> {
+        ^
+  symbol:   variable networkExec
+  location: class RelayManager
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/MainActivity.java:213: error: cannot find symbol
+                        String msgType = (mime != null && mime.startsWith("video/")) ? MessageItem.TYPE_VIDEO
+                                                                                       ^
+  symbol:   variable MessageItem
+  location: class MainActivity
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/MainActivity.java:214: error: cannot find symbol
+                                : ((mime != null && mime.startsWith("image/")) ? MessageItem.TYPE_IMAGE : MessageItem.TYPE_FILE);
+                                                                                 ^
+  symbol:   variable MessageItem
+  location: class MainActivity
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/MainActivity.java:214: error: cannot find symbol
+                                : ((mime != null && mime.startsWith("image/")) ? MessageItem.TYPE_IMAGE : MessageItem.TYPE_FILE);
+                                                                                                          ^
+  symbol:   variable MessageItem
+  location: class MainActivity
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/MainActivity.java:215: error: package MessageItem does not exist
+                        String ext = MessageItem.TYPE_VIDEO.equals(msgType) ? ".mp4"
+                                                ^
+/tmp/android_work/src/app/src/main/java/com/bay/chat/ui/MainActivity.java:216: error: package MessageItem does not exist
+                                : (MessageItem.TYPE_IMAGE.equals(msgType) ? ".jpg" : ".bin");
+                                              ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+9 errors
+
+> Task :app:compileReleaseJavaWithJavac FAILED
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:optimizeReleaseResources
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798870962507.json
 
 FAILURE: Build failed with an exception.
 
@@ -256,5 +256,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 14s
-37 actionable tasks: 1 executed, 36 up-to-date
+BUILD FAILED in 23s
+37 actionable tasks: 37 executed
